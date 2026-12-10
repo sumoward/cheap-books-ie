@@ -30,9 +30,10 @@ const TRADITIONAL_PUBLISHERS = [
   'Lonely Planet', 'DK', 'DK Publishing', 'Dorling Kindersley', 'Collins', 'William Collins',
   'Oxford University Press', 'OUP', 'Penguin', 'Penguin Books', 'Penguin Classics',
   'Faber', 'Faber & Faber', 'HarperCollins', 'Bloomsbury', 'Pan Macmillan',
-  'Gill Books', "O'Brien Press", "The O'Brien Press", 'Lilliput', 'The Lilliput Press', 'Bodley Head',
+  'Gill Books', "O'Brien Press", "The O'Brien Press", 'Lilliput', 'The Lilliput Press', 'Bodley Head', 'Time Out',
 ];
-const ORGANIZATION_WORDS = /(?:^| )(?:press|publishing|publishers?|publications?|university|planet|books?|ltd|limited|inc|llc|company|group|society|association|institute|foundation|media|corporation|department|team|collective|library)(?: |$)/;
+const ORGANIZATION_WORDS = /(?:^| )(?:press|publishing|publishers?|publications?|university|planet|books?|ltd|limited|inc|llc|company|group|society|association|institute|foundation|media|corporation|department|team|collective|library|guides|geographic|editions|classics)(?: |$)/;
+const NAME_TOKEN = /^\p{L}[\p{L}\p{M}]*(?:[-'’]\p{L}[\p{L}\p{M}]*)*$/u;
 const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
 
 function normalize(value) {
@@ -50,10 +51,13 @@ const AMAZON_IMPRINT_KEYS = AMAZON_IMPRINTS.map(compact);
 const TRADITIONAL_PUBLISHER_KEYS = new Set(TRADITIONAL_PUBLISHERS.map(compact));
 
 function authorMatchesPublisher(author, publisher) {
+  const parts = author.split(',');
+  const tokens = author.split(/[\s.,]+/u).filter(Boolean);
+  if (parts.length > 2 || parts.some(part => !part.trim()) || tokens.length < 2 || tokens.length > 4 ||
+      !tokens.every(token => NAME_TOKEN.test(token)) || !tokens.some(token => /\p{L}.*\p{L}/u.test(token))) return false;
   const name = normalize(author);
-  if (!name.includes(' ') || ORGANIZATION_WORDS.test(name) || TRADITIONAL_PUBLISHER_KEYS.has(compact(author))) return false;
-  const reversedName = /^([^,]+),([^,]+)$/.exec(author);
-  const names = reversedName ? [name, normalize(`${reversedName[2]} ${reversedName[1]}`)] : [name];
+  if (ORGANIZATION_WORDS.test(name) || TRADITIONAL_PUBLISHER_KEYS.has(compact(author))) return false;
+  const names = parts.length === 2 ? [name, normalize(`${parts[1]} ${parts[0]}`)] : [name];
   return names.some(candidate => publisher.includes(` ${candidate} `));
 }
 

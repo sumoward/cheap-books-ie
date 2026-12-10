@@ -82,6 +82,15 @@ test('publisher filter recognizes the author, keeps Unicode imprints and ignores
   byline.contributors = [{ roleType: 'author', name: 'Byrne, Seamus' }];
   byline.publisher = { displayValue: 'Seamus Byrne Press' };
   assert.equal(rejection(input), 'Self-published: publisher matches the author (Seamus Byrne Press)');
+  for (const [author, imprint] of [
+    ['J.R.R. Walsh', 'J. R. R. Walsh Books'],
+    ['Walsh, J. R.', 'J. R. Walsh Editions'],
+    ['Anne-Marie O’Neill', "Anne-Marie O'Neill Publishing"],
+  ]) {
+    byline.contributors = [{ roleType: 'author', name: author }];
+    byline.publisher = { displayValue: imprint };
+    assert.equal(rejection(input), `Self-published: publisher matches the author (${imprint})`);
+  }
   for (const [imprint, printer] of [['Penguin Classics', 'Lightning Source UK Ltd'],
     ['Cambridge University Press', 'Lightning Source'], ['Independent Book Press', 'Lightning Source'],
     ['講談社', 'Lightning Source'], ['АСТ', 'Lightning Source'], ['Εκδόσεις Πατάκη', 'Lightning Source'],
@@ -102,6 +111,9 @@ test('corporate authors and traditional imprints do not trip author-name or plat
     ['Lonely Planet', 'Lonely Planet'], ['DK', 'DK Publishing'], ['Collins', 'William Collins'],
     ['Oxford University Press', 'Oxford University Press'], ['Oxford University Press', 'OUP'],
     ['Alder House Press', 'Alder House Press'], ['National Library', 'National Library'],
+    ['BBC', 'BBC Books'], ['BBC Books', 'BBC'],
+    ...['Rough Guides', 'National Geographic', 'Usborne', 'Michelin', 'Time Out', 'BBC Books',
+      'Horizon Editions', 'Atlantic Classics', 'Studio 54', 'Friends of the Blue River'].map(name => [name, name]),
     ...['Penguin', 'Faber', 'HarperCollins', 'Bloomsbury', 'Pan Macmillan', 'Gill Books',
       "O'Brien Press", 'Lilliput', 'Bodley Head'].map(name => [name, name]),
   ]) {
