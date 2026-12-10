@@ -70,8 +70,9 @@ function matchesAuthor(imprint, authors) {
     return names.some(candidate => {
       if (!/\p{L}.*\p{L}/u.test(candidate)) return false;
       if (` ${name} `.includes(` ${candidate} `)) return true;
-      const fullNameTokens = candidate.split(' ').filter(token => /\p{L}.*\p{L}/u.test(token));
-      return fullNameTokens.length >= 2 && key.includes(candidate.replaceAll(' ', ''));
+      const nameTokens = candidate.split(' ').filter(token => /\p{L}/u.test(token));
+      return nameTokens.length >= 2 && nameTokens.some(token => /\p{L}.*\p{L}/u.test(token)) &&
+        key.includes(candidate.replaceAll(' ', ''));
     });
   });
 }

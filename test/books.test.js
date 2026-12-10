@@ -85,6 +85,7 @@ test('publisher filter recognizes the author, keeps Unicode imprints and ignores
   for (const [author, imprint] of [
     ['J.R.R. Walsh', 'J. R. R. Walsh Books'],
     ['Walsh, J. R.', 'J. R. Walsh Editions'],
+    ['J. K. Rowling', 'JKRowlingPress'],
     ['Anne-Marie O’Neill', "Anne-Marie O'Neill Publishing"],
   ]) {
     byline.contributors = [{ roleType: 'author', name: author }];
@@ -178,6 +179,20 @@ test('mononyms and initials match whole imprint tokens, not parts of unrelated n
     byline.contributors = [{ roleType: 'author', name: author }];
     byline.publisher = { displayValue: imprint };
     assert.equal(rejection(input), `Possibly self-published (guess): publisher matches the author (${imprint})`);
+  }
+});
+
+test('an unrelated imprint containing only part of a multi-part author name stays eligible', () => {
+  for (const [author, imprint] of [
+    ['Aoife Collins', 'HarperCollins'], ['Sarah Simon', 'Simon & Schuster'],
+    ['Anna Walker', 'Walker Books'], ['Ella Gray', 'Graywolf Press'],
+    ['H. M. Stone', 'Stone Bridge Press'], ['A. K. Alder', 'Alder House Press'],
+    ['R. J. Blake', 'Blake Publishing'],
+  ]) {
+    const input = item();
+    input.itemInfo.byLineInfo.contributors = [{ roleType: 'author', name: author }];
+    input.itemInfo.byLineInfo.publisher = { displayValue: imprint };
+    assert.equal(toBook(input)?.publisher, imprint, `${author} / ${imprint}`);
   }
 });
 
