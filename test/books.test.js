@@ -77,11 +77,11 @@ test('publisher filter recognizes the author, keeps Unicode imprints and ignores
   byline.contributors = [{ roleType: 'author', name: 'Séamus Byrne' }];
   for (const imprint of ['Seamus Byrne', 'SEAMUS BYRNE Press']) {
     byline.publisher = { displayValue: imprint };
-    assert.equal(rejection(input), `Self-published: publisher matches the author (${imprint})`);
+    assert.equal(rejection(input), `Possibly self-published (guess): publisher matches the author (${imprint})`);
   }
   byline.contributors = [{ roleType: 'author', name: 'Byrne, Seamus' }];
   byline.publisher = { displayValue: 'Seamus Byrne Press' };
-  assert.equal(rejection(input), 'Self-published: publisher matches the author (Seamus Byrne Press)');
+  assert.equal(rejection(input), 'Possibly self-published (guess): publisher matches the author (Seamus Byrne Press)');
   for (const [author, imprint] of [
     ['J.R.R. Walsh', 'J. R. R. Walsh Books'],
     ['Walsh, J. R.', 'J. R. Walsh Editions'],
@@ -89,7 +89,7 @@ test('publisher filter recognizes the author, keeps Unicode imprints and ignores
   ]) {
     byline.contributors = [{ roleType: 'author', name: author }];
     byline.publisher = { displayValue: imprint };
-    assert.equal(rejection(input), `Self-published: publisher matches the author (${imprint})`);
+    assert.equal(rejection(input), `Possibly self-published (guess): publisher matches the author (${imprint})`);
   }
   for (const [imprint, printer] of [['Penguin Classics', 'Lightning Source UK Ltd'],
     ['Cambridge University Press', 'Lightning Source'], ['Independent Book Press', 'Lightning Source'],
@@ -110,10 +110,11 @@ test('corporate authors and traditional imprints do not trip author-name or plat
   for (const [author, publisher] of [
     ['Lonely Planet', 'Lonely Planet'], ['DK', 'DK Publishing'], ['Collins', 'William Collins'],
     ['Oxford University Press', 'Oxford University Press'], ['Oxford University Press', 'OUP'],
-    ['Alder House Press', 'Alder House Press'], ['National Library', 'National Library'],
     ['BBC', 'BBC Books'], ['BBC Books', 'BBC'],
     ...['Rough Guides', 'National Geographic', 'Usborne', 'Michelin', 'Time Out', 'BBC Books',
-      'Horizon Editions', 'Atlantic Classics', 'Studio 54', 'Friends of the Blue River'].map(name => [name, name]),
+      'The Economist', 'British Museum', 'Ordnance Survey', "Reader's Digest", 'Encyclopaedia Britannica',
+      'World Health Organization', 'WHO', 'Guinness World Records', "Fodor's Travel", 'Financial Times',
+      'New Scientist', 'Harvard Business Review'].map(name => [name, name]),
     ...['Penguin', 'Faber', 'HarperCollins', 'Bloomsbury', 'Pan Macmillan', 'Gill Books',
       "O'Brien Press", 'Lilliput', 'Bodley Head'].map(name => [name, name]),
   ]) {
@@ -122,6 +123,23 @@ test('corporate authors and traditional imprints do not trip author-name or plat
     input.itemInfo.byLineInfo.publisher = { displayValue: publisher };
     assert.equal(toBook(input)?.publisher, publisher);
   }
+});
+
+test('matching an author is a labelled guess even for a mononym, long name or unlisted organization', () => {
+  const input = item();
+  const byline = input.itemInfo.byLineInfo;
+  for (const name of ['Madonna', 'Aoife', '山田太郎', 'Maria de la Cruz Garcia', 'Acme Institute', 'Alder House Press',
+    'National Library', 'Horizon Editions', 'Atlantic Classics', 'Studio 54', 'Friends of the Blue River']) {
+    byline.contributors = [{ roleType: 'author', name }];
+    byline.publisher = { displayValue: name };
+    assert.equal(rejection(input), `Possibly self-published (guess): publisher matches the author (${name})`);
+  }
+  byline.contributors = [{ roleType: 'author', name: 'Byrne, Séamus' }];
+  byline.publisher = { displayValue: 'Starlight Imprint' };
+  byline.manufacturer = { displayValue: 'Seamus Byrne Media' };
+  assert.equal(rejection(input), 'Possibly self-published (guess): manufacturer matches the author (Seamus Byrne Media)');
+  byline.manufacturer = { displayValue: 'The Seamus Byrne Collection' };
+  assert.equal(toBook(input)?.publisher, 'Starlight Imprint');
 });
 
 test('price checks keep €0.00, €0.99 and €0.995 and exclude the €1 threshold and above', () => {
@@ -194,12 +212,14 @@ test('Creators API uses the EU OAuth endpoint, paginates and deduplicates', asyn
       if (body.keywords === 'poetry') return Response.json({
         __type: 'com.amazon.creators#ResourceNotFoundException', resourceType: 'SearchResult',
       }, { status: 404 });
+      const guess = item('GUESS00001');
+      guess.itemInfo.byLineInfo.publisher = { displayValue: 'A. Writer Books' };
       const items = body.itemPage === 1 ? Array.from({ length: 10 }, (_, i) => item(`TESTBOOK${String(i).padStart(2, '0')}`)) :
-        [item('TESTBOOK01', 0.39)];
-      return Response.json({ searchResult: { items, totalResultCount: 11 } });
+        [item('TESTBOOK01', 0.39), guess, item(guess.asin)];
+      return Response.json({ searchResult: { items, totalResultCount: 13 } });
     },
   });
-  const books = await search();
+  const { books, excluded } = await search();
   assert.equal(calls[0].url, 'https://api.amazon.co.uk/auth/o2/token');
   assert.equal(calls[0].body.scope, 'creatorsapi::default');
   assert.deepEqual(calls.slice(1).map(call => [call.body.keywords, call.body.itemPage]), [
@@ -216,6 +236,8 @@ test('Creators API uses the EU OAuth endpoint, paginates and deduplicates', asyn
   }
   assert.equal(books.length, 10);
   assert.equal(books.find(book => book.id === 'TESTBOOK01').price, 0.39);
+  assert.equal(excluded.length, 1);
+  assert.equal(excluded[0].reason, 'Possibly self-published (guess): publisher matches the author (A. Writer Books)');
 });
 
 test('the demo shelf filters sample offers using the shared rules and exposes the exclusion reasons', () => {
@@ -229,14 +251,14 @@ test('the demo shelf filters sample offers using the shared rules and exposes th
   assert.deepEqual(excluded.map(book => book.reason), [
     '€1.00 is not under €1', '€1.01 is not under €1', 'Price is not in EUR (GBP)',
     'Price is not in EUR (USD)', 'Current price not provided', 'Self-published: Independently published',
-    'Self-published: publisher matches the author (Seamus Byrne Press)',
+    'Possibly self-published (guess): publisher matches the author (Seamus Byrne Press)',
     'Self-published: Amazon Digital Services LLC', 'Self-published: K.D.P.', 'Publisher not provided',
     'Current price not provided',
   ]);
   assert.equal(excluded.find(book => book.title === 'The Pinewood Path')?.reason, 'Current price not provided');
   assert.deepEqual(excluded.find(book => book.title === 'The Red Door'), {
     title: 'The Red Door', author: 'Seamus Byrne', publisher: 'Seamus Byrne Press', format: 'Paperback',
-    reason: 'Self-published: publisher matches the author (Seamus Byrne Press)',
+    reason: 'Possibly self-published (guess): publisher matches the author (Seamus Byrne Press)',
   });
 });
 
@@ -247,12 +269,13 @@ test('catalogue shares refreshes, enforces cooldown and hides expired content af
   let calls = 0;
   const live = createCatalog(async () => {
     if (++calls > 1) throw new Error('mock outage');
-    return ['first snapshot'];
+    return { books: ['first snapshot'], excluded: ['first guess'] };
   }, { now: () => timestamp, report: () => {} });
   assert.equal(live().status, 'loading');
   assert.equal(live(true).status, 'loading');
   await setImmediate();
   assert.deepEqual(live(true).books, ['first snapshot']);
+  assert.deepEqual(live().excluded, ['first guess']);
   assert.equal(calls, 1);
   timestamp = 3_600_000;
   assert.equal(live(true).status, 'loading');
@@ -264,6 +287,7 @@ test('catalogue shares refreshes, enforces cooldown and hides expired content af
   const expired = live();
   assert.equal(expired.status, 'loading');
   assert.deepEqual(expired.books, []);
+  assert.deepEqual(expired.excluded, []);
   await setImmediate();
   assert.equal(live().status, 'error');
   assert.deepEqual(live().books, []);

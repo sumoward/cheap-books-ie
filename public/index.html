@@ -48,7 +48,7 @@
 
     <section class="shelf" aria-labelledby="shelf-title">
       <div class="section-head">
-        <h2 id="shelf-title">The bookshelf</h2>
+        <h2 id="shelf-title" tabindex="-1">The bookshelf</h2>
         <button id="refresh" type="button" hidden>Refresh Amazon listings</button>
       </div>
       <div class="controls">
@@ -91,7 +91,7 @@
         <li>Join <a href="https://affiliate-program.amazon.ie/">Amazon Associates Ireland</a>. Amazon must review and give final acceptance to your Associates account.</li>
         <li>Meet the <a href="https://affiliate-program.amazon.com/creatorsapi/docs/en-us/troubleshooting/error-codes-and-messages">Creators API eligibility rule</a>: 10 qualified sales in the trailing 30 days.</li>
         <li>As the primary account owner, open <strong>Tools → Creators API → Create Application</strong>. Name the app and add a credential. See <a href="https://affiliate-program.amazon.com/creatorsapi/docs/en-us/onboarding/register-for-creators-api">Amazon’s registration guide</a>.</li>
-        <li>On the server, set <code>AMAZON_CLIENT_ID</code> to the credential ID, <code>AMAZON_CLIENT_SECRET</code> to the secret, and <code>AMAZON_PARTNER_TAG</code> to your Irish Associates tracking ID. Set <code>AMAZON_CREDENTIAL_VERSION</code> if it differs from the default EU version (3.2). Store the secret privately and restart the app; don’t paste the secret into chat or any app form.</li>
+        <li>On the server, set <code>AMAZON_CLIENT_ID</code> to the credential ID, <code>AMAZON_CLIENT_SECRET</code> to the secret, and <code>AMAZON_PARTNER_TAG</code> to your Irish Associates tracking ID. Set <code>AMAZON_CREDENTIAL_VERSION</code> if it differs from the default EU version (3.2). Store the secret privately and restart the app; don’t paste the secret into chat or any app form. See the <a href="/readme">setup README</a>.</li>
       </ol>
       <p>If you don’t qualify yet, you can still try the fictional shelf and browse Amazon.ie directly. <a href="https://affiliate-program.amazon.ie/help/node/topic/GJMMT7G4C8K4Y3AY">SiteStripe</a> makes links, not live price data for the app.</p>
       <p>Before enabling live listings, check the <a href="https://affiliate-program.amazon.ie/help/operating/policies/">Irish Associates policies</a> and <a href="https://affiliate-program.amazon.ie/contact">ask Amazon Associates</a> whether this bookshelf needs separate written approval.</p>
@@ -101,8 +101,11 @@
   <dialog id="sample-detail" aria-labelledby="sample-detail-title" aria-describedby="sample-detail-notice sample-detail-publisher sample-detail-price">
     <h2 id="sample-detail-title"></h2>
     <p id="sample-detail-notice">This is a fictional sample, not an Amazon.ie offer.</p>
+    <p id="sample-detail-author"></p>
     <p id="sample-detail-publisher"></p>
+    <p id="sample-detail-format"></p>
     <p id="sample-detail-price"></p>
+    <p id="sample-detail-list-price"></p>
     <form method="dialog">
       <button type="submit" autofocus>Close</button>
     </form>

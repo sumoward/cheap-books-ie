@@ -87,8 +87,8 @@ export function createCatalog(search, { now = Date.now, report = console.error }
   function refresh() {
     pending = true;
     const started = now();
-    Promise.resolve().then(search).then(books => {
-      saved = { started, books };
+    Promise.resolve().then(search).then(({ books, excluded }) => {
+      saved = { started, books, excluded };
       nextRefresh = now() + HOUR;
       failed = false;
     }, error => {
@@ -104,7 +104,8 @@ export function createCatalog(search, { now = Date.now, report = console.error }
     if (!pending && (!saved || manual) && now() >= nextRefresh) refresh();
     return {
       mode: 'live', status: pending ? 'loading' : failed ? 'error' : 'ready',
-      books: saved?.books ?? [], hasSnapshot: Boolean(saved), refreshIn: Math.max(0, nextRefresh - now()),
+      books: saved?.books ?? [], excluded: saved?.excluded ?? [],
+      hasSnapshot: Boolean(saved), refreshIn: Math.max(0, nextRefresh - now()),
     };
   };
 }

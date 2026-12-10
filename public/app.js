@@ -32,11 +32,51 @@ function formatPrice(price) {
   return price === 0 ? 'Free' : priceFormat.format(price);
 }
 
-function openSampleDetail(book) {
+function syncSampleDetail() {
+  if (!catalog) return;
+  const url = new URL(window.location.href);
+  const id = url.searchParams.get('book');
+  const book = catalog.mode === 'sample' && catalog.books.find(book => book.id === id);
+  if (!book) {
+    if (id !== null) {
+      url.searchParams.delete('book');
+      history.replaceState(history.state, '', url);
+    }
+    if (sampleDetail.open) sampleDetail.close();
+    return;
+  }
   el('sample-detail-title').textContent = book.title;
+  const author = el('sample-detail-author');
+  author.hidden = !book.author;
+  author.textContent = `Author: ${book.author}`;
   el('sample-detail-publisher').textContent = `Publisher: ${book.publisher}`;
+  const format = el('sample-detail-format');
+  format.hidden = !book.format;
+  format.textContent = `Format: ${book.format}`;
   el('sample-detail-price').textContent = `Sample price: ${formatPrice(book.price)}`;
-  sampleDetail.showModal();
+  const listPrice = el('sample-detail-list-price');
+  listPrice.hidden = book.listPrice === undefined;
+  listPrice.textContent = listPrice.hidden ? '' : `List price: ${priceFormat.format(book.listPrice)}`;
+  if (!sampleDetail.open) sampleDetail.showModal();
+}
+
+function openSampleDetail(id) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('book', id);
+  history.pushState({ sampleDetail: true }, '', url);
+  syncSampleDetail();
+}
+
+function dismissSampleDetail(event) {
+  event.preventDefault();
+  if (history.state?.sampleDetail) {
+    history.back();
+  } else {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('book');
+    history.replaceState(history.state, '', url);
+    syncSampleDetail();
+  }
 }
 
 function renderBook(book, sample) {
@@ -48,7 +88,7 @@ function renderBook(book, sample) {
     for (const trigger of [button, cover]) {
       trigger.type = 'button';
       trigger.setAttribute('aria-haspopup', 'dialog');
-      trigger.addEventListener('click', () => openSampleDetail(book));
+      trigger.addEventListener('click', () => openSampleDetail(book.id));
     }
     cover.tabIndex = -1;
     cover.setAttribute('aria-label', `View sample cover details for ${book.title}`);
@@ -107,7 +147,6 @@ function renderCatalogStatus() {
     catalog.refreshIn > 0 ? `Refresh in ${Math.ceil(catalog.refreshIn / 60_000)} min` : 'Refresh Amazon listings';
   el('pricing').hidden = sample;
   el('disclosure').hidden = sample;
-  exclusions.hidden = !sample;
   el('live-setup').hidden = !sample;
 }
 
@@ -135,11 +174,15 @@ function render() {
   const matches = catalog.books.filter(book =>
     (sample || Date.now() - Date.parse(book.checkedAt) < 86_400_000) &&
     matchesSearch(book, query));
-  const excluded = sample ? catalog.excluded.filter(book => matchesSearch(book, query)) : [];
-  if (sample) {
+  const availableExclusions = (catalog.excluded ?? []).filter(book =>
+    sample || Date.now() - Date.parse(book.checkedAt) < 86_400_000);
+  const excluded = availableExclusions.filter(book => matchesSearch(book, query));
+  exclusions.hidden = !sample && !availableExclusions.length;
+  if (!exclusions.hidden) {
     el('exclusions-summary').textContent = `Show excluded (${excluded.length})`;
-    el('excluded-description').textContent = excluded.length ? 'These fictional listings did not qualify for the sample bookshelf.' :
-      'No excluded listings match your search.';
+    el('excluded-description').textContent = !excluded.length ? 'No excluded listings match your search.' :
+      sample ? 'These fictional listings did not qualify for the sample bookshelf.' :
+      'These listings were left out as possibly self-published. The reasons are guesses based on Amazon’s listing details.';
     el('excluded-books').replaceChildren(...excluded.map(({ title, reason }) =>
       element('li', '', `${title} — ${reason}`)));
   }
@@ -174,6 +217,7 @@ async function load(path = '/api/books', method = 'GET') {
     catalog = await response.json();
     renderCatalogStatus();
     render();
+    syncSampleDetail();
     if (catalog.mode === 'live') timer = setTimeout(load, catalog.status === 'loading' ? 2000 : 60_000);
   } catch {
     catalog = undefined;
@@ -187,24 +231,29 @@ async function load(path = '/api/books', method = 'GET') {
   }
 }
 
-function restoreFilters() {
+function restoreState() {
   const filters = new URLSearchParams(window.location.search);
-  search.value = cappedSearch(filters.get('q') ?? '');
-  sort.value = filters.get('sort') === 'desc' ? 'desc' : 'asc';
+  const query = cappedSearch(filters.get('q') ?? '');
+  const order = filters.get('sort') === 'desc' ? 'desc' : 'asc';
   const rawPage = filters.get('page');
   const savedPage = Number(rawPage);
-  page = rawPage && /^[1-9]\d*$/.test(rawPage) && Number.isSafeInteger(savedPage) ? savedPage : 1;
+  const restoredPage = rawPage && /^[1-9]\d*$/.test(rawPage) && Number.isSafeInteger(savedPage) ? savedPage : 1;
+  const filtersChanged = search.value.trim() !== query || sort.value !== order || page !== restoredPage;
+  if (filtersChanged) search.value = query;
+  sort.value = order;
+  page = restoredPage;
   exclusions.open = filters.get('excluded') === '1';
   clearSearch.hidden = !search.value;
   saveState();
-  render();
+  if (filtersChanged) render();
+  syncSampleDetail();
 }
 
 function cappedSearch(text) {
   return text.slice(0, search.maxLength).toWellFormed();
 }
 
-function saveState() {
+function saveState(push = false) {
   const url = new URL(window.location.href);
   if (search.value.trim()) url.searchParams.set('q', search.value.trim());
   else url.searchParams.delete('q');
@@ -214,7 +263,10 @@ function saveState() {
   else url.searchParams.delete('page');
   if (exclusions.open) url.searchParams.set('excluded', '1');
   else url.searchParams.delete('excluded');
-  if (window.location.href !== url.href) history.replaceState(null, '', url);
+  if (window.location.href !== url.href) {
+    if (push) history.pushState(null, '', url);
+    else history.replaceState(history.state, '', url);
+  }
 }
 
 function changeFilters() {
@@ -225,6 +277,15 @@ function changeFilters() {
       sort.value !== (filters.get('sort') === 'desc' ? 'desc' : 'asc')) page = 1;
   saveState();
   render();
+}
+
+function changePage(offset) {
+  page += offset;
+  saveState(true);
+  render();
+  const heading = el('shelf-title');
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ behavior: 'instant', block: 'start' });
 }
 
 search.addEventListener('input', changeFilters);
@@ -239,13 +300,21 @@ clearSearch.addEventListener('click', () => {
   changeFilters();
   search.focus();
 });
-window.addEventListener('popstate', restoreFilters);
-exclusions.addEventListener('toggle', saveState);
-previous.addEventListener('click', () => { page--; render(); });
-next.addEventListener('click', () => { page++; render(); });
+window.addEventListener('popstate', restoreState);
+sampleDetail.addEventListener('cancel', dismissSampleDetail);
+sampleDetail.querySelector('form').addEventListener('submit', dismissSampleDetail);
+sampleDetail.addEventListener('click', event => {
+  if (event.target !== sampleDetail) return;
+  const bounds = sampleDetail.getBoundingClientRect();
+  if (event.clientX < bounds.left || event.clientX >= bounds.right ||
+      event.clientY < bounds.top || event.clientY >= bounds.bottom) dismissSampleDetail(event);
+});
+exclusions.addEventListener('toggle', () => saveState());
+previous.addEventListener('click', () => changePage(-1));
+next.addEventListener('click', () => changePage(1));
 refresh.addEventListener('click', () => {
   refresh.disabled = true;
   load('/api/refresh', 'POST');
 });
-restoreFilters();
+restoreState();
 load();

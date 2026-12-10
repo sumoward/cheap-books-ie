@@ -17,8 +17,10 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
   assert.equal(home.status, 200);
   const shelf = await home.text();
   assert.match(shelf, /id="live-setup"/);
+  assert.match(shelf, /id="shelf-title" tabindex="-1"/);
   assert.match(shelf, /<dialog id="sample-detail" aria-labelledby="sample-detail-title"/);
   assert.match(shelf, /This is a fictional sample, not an Amazon\.ie offer\./);
+  for (const field of ['author', 'format', 'list-price']) assert.ok(shelf.includes(`id="sample-detail-${field}"`));
   assert.match(shelf, /placeholder="Title, author, publisher"[^>]*maxlength="200"/);
   for (const variable of ['AMAZON_CLIENT_ID', 'AMAZON_CLIENT_SECRET', 'AMAZON_PARTNER_TAG', 'AMAZON_CREDENTIAL_VERSION']) {
     assert.ok(shelf.includes(`<code>${variable}</code>`));
@@ -50,6 +52,28 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
     assert.equal(invalidPage.headers.get('location'), '/');
     const page = await fetch(`${origin}/?page=2&excluded=1`, { redirect: 'manual' });
     assert.equal(page.status, 200);
+    for (const length of [18_000, 60_000]) {
+      const longSearch = await fetch(`${origin}/?q=${'z'.repeat(length)}&sort=desc&book=stone`, { redirect: 'manual' });
+      assert.equal(longSearch.status, 302);
+      assert.equal(longSearch.headers.get('location'), `/?q=${'z'.repeat(200)}&sort=desc&book=stone`);
+    }
+    const overflow = await fetch(`${origin}/?q=${'z'.repeat(70_000)}`);
+    assert.equal(overflow.status, 431);
+    assert.match(overflow.headers.get('content-type'), /^text\/html/);
+    const recovery = await overflow.text();
+    assert.match(recovery, /href="\/style.css"/);
+    assert.match(recovery, /<a href="\/">Back to the bookshelf<\/a>/);
+    assert.ok(recovery.length < 2000);
+  });
+
+  await t.test('links setup step 4 to the bundled README', async () => {
+    assert.match(shelf, /restart the app[^<]+<a href="\/readme">setup README<\/a>/);
+    const docs = await fetch(`${origin}/readme`);
+    assert.equal(docs.status, 200);
+    assert.match(docs.headers.get('content-type'), /^text\/html/);
+    const readme = await docs.text();
+    assert.match(readme, /<pre class="readme"># Cheap Books IE/);
+    assert.match(readme, /AMAZON_CLIENT_SECRET/);
   });
 
   await t.test('serves tap target minimums and intact cover word wrapping', async () => {
