@@ -6,6 +6,7 @@ const sort = el('sort');
 const refresh = el('refresh');
 const results = el('results');
 const announcements = el('announcements');
+const clearSearch = el('clear-search');
 const previous = el('previous');
 const next = el('next');
 const PAGE_SIZE = 24;
@@ -80,7 +81,9 @@ function renderCatalogStatus() {
   const sample = catalog.mode === 'sample';
   if (sample) {
     const label = element('strong', '', 'Sample mode. ');
-    notice.replaceChildren(label, 'These books and prices are fictional. Sample titles open Amazon.ie searches, not live offers. Live listings need Amazon Creators API keys.');
+    const setup = element('a', '', 'How to get live listings');
+    setup.href = '#live-setup';
+    notice.replaceChildren(label, 'These books and prices are fictional. Sample titles open Amazon.ie searches, not live offers. ', setup);
   } else {
     notice.textContent = {
       loading: 'Checking Amazon Ireland for books under €1…',
@@ -121,9 +124,10 @@ function render() {
     [book.title, book.author, book.publisher, book.format].some(value => value.toLocaleLowerCase('en-IE').includes(query)));
   const direction = sort.value === 'asc' ? 1 : -1;
   matches.sort((a, b) => direction * (a.price - b.price) || a.title.localeCompare(b.title, 'en-IE'));
+  const unavailable = catalog.status === 'error' && !catalog.hasSnapshot;
   updateResults(matches.length ? `${matches.length} ${sample ? 'sample ' : ''}${matches.length === 1 ? 'book' : 'books'}` :
     catalog.status === 'loading' ? 'Looking for books…' :
-    catalog.status === 'error' && !catalog.hasSnapshot ? 'No listings available' :
+    unavailable ? 'No listings available' :
     query ? 'No books match your search.' : 'No qualifying books found in this search.');
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   page = Math.min(page, pageCount);
@@ -159,12 +163,14 @@ async function load(path = '/api/books', method = 'GET') {
 function restoreFilters() {
   const filters = new URLSearchParams(window.location.search);
   search.value = filters.get('q') ?? '';
+  clearSearch.hidden = !search.value;
   sort.value = filters.get('sort') === 'desc' ? 'desc' : 'asc';
   page = 1;
   render();
 }
 
 function changeFilters() {
+  clearSearch.hidden = !search.value;
   const url = new URL(window.location.href);
   if (search.value.trim()) url.searchParams.set('q', search.value.trim());
   else url.searchParams.delete('q');
@@ -177,6 +183,16 @@ function changeFilters() {
 
 search.addEventListener('input', changeFilters);
 sort.addEventListener('change', changeFilters);
+el('search-form').addEventListener('submit', event => {
+  event.preventDefault();
+  changeFilters();
+  search.blur();
+});
+clearSearch.addEventListener('click', () => {
+  search.value = '';
+  changeFilters();
+  search.focus();
+});
 window.addEventListener('popstate', restoreFilters);
 previous.addEventListener('click', () => { page--; render(); });
 next.addEventListener('click', () => { page++; render(); });

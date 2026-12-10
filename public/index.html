@@ -52,10 +52,12 @@
         <button id="refresh" type="button" hidden>Refresh Amazon listings</button>
       </div>
       <div class="controls">
-        <label class="search"><span class="sr-only">Search by title, author, publisher or format</span>
+        <form id="search-form" class="search" role="search">
+          <label class="sr-only" for="search">Search by title, author, publisher or format</label>
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="1.8"/><path d="m15 15 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <input id="search" type="search" placeholder="Search books">
-        </label>
+          <input id="search" type="search" placeholder="Search books" enterkeyhint="search">
+          <button id="clear-search" type="button" hidden>Clear search</button>
+        </form>
         <label class="sort"><span class="sr-only">Sort by</span>
           <select id="sort">
             <option value="asc">Lowest price</option>
@@ -81,6 +83,19 @@
         <p>Product prices and availability are accurate as of the date/time indicated and are subject to change. Any price and availability information displayed on Amazon.ie at the time of purchase will apply to the purchase of this product.</p>
         <p>Prices are for the book, not delivery. Amazon limits search coverage, and its publisher metadata does not identify every self-published book. The bookshelf is not an exhaustive list.</p>
       </details>
+    </section>
+
+    <section id="live-setup" class="info-panel" tabindex="-1" aria-labelledby="live-setup-title">
+      <h2 id="live-setup-title">How to get live listings</h2>
+      <ol>
+        <li>Join <a href="https://affiliate-program.amazon.ie/">Amazon Associates Ireland</a>. Amazon must review and give final acceptance to your Associates account.</li>
+        <li>Meet the <a href="https://affiliate-program.amazon.com/creatorsapi/docs/en-us/troubleshooting/error-codes-and-messages">Creators API eligibility rule</a>: 10 qualified sales in the trailing 30 days.</li>
+        <li>As the primary account owner, open <strong>Tools → Creators API → Create Application</strong>. Name the app and add a credential. See <a href="https://affiliate-program.amazon.com/creatorsapi/docs/en-us/onboarding/register-for-creators-api">Amazon’s registration guide</a>.</li>
+        <li>Set the credential ID, secret, credential version and your Irish Associates tracking ID on the server. Use a private secrets store for the secret; don’t paste it into chat or any app form.</li>
+      </ol>
+      <p>If you don’t qualify yet, you can still try the fictional shelf and browse Amazon.ie directly. <a href="https://affiliate-program.amazon.ie/help/node/topic/GJMMT7G4C8K4Y3AY">SiteStripe</a> makes links, not live price data for the app.</p>
+      <p>Before enabling live listings, check the <a href="https://affiliate-program.amazon.ie/help/operating/policies/">Irish Associates policies</a> and <a href="https://affiliate-program.amazon.ie/contact">ask Amazon Associates</a> whether this bookshelf needs separate written approval.</p>
+      <a href="#shelf-title">Back to the bookshelf</a>
     </section>
   </main>
   <footer class="wrap footer">

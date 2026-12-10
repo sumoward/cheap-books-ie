@@ -22,14 +22,15 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify(catalog(req.method === 'POST')));
   }
-  const entry = req.method === 'GET' && files.get(route);
-  if (!entry) {
-    res.writeHead(404);
-    return res.end('Not found');
+  if (route === '/api' || route?.startsWith('/api/')) {
+    res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ error: 'Not found' }));
   }
+  const entry = req.method === 'GET' && files.get(route);
+  const [file, contentType] = entry || ['404.html', 'text/html; charset=utf-8'];
   try {
-    const body = await readFile(new URL(`./public/${entry[0]}`, import.meta.url));
-    res.writeHead(200, { 'Content-Type': entry[1] });
+    const body = await readFile(new URL(`./public/${file}`, import.meta.url));
+    res.writeHead(entry ? 200 : 404, { 'Content-Type': contentType });
     res.end(body);
   } catch {
     res.writeHead(500);
@@ -39,5 +40,5 @@ const server = createServer(async (req, res) => {
 
 const port = Number(process.env.PORT || 8080);
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Cheap Books IE listening on port ${port} (${credentials ? 'live' : 'sample'} mode)`);
+  console.log(`Cheap Books IE listening on port ${server.address().port} (${credentials ? 'live' : 'sample'} mode)`);
 });

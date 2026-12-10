@@ -14,7 +14,10 @@ Open [http://localhost:8080](http://localhost:8080). There are no dependencies t
 
 ## Live Amazon Ireland listings
 
-Set the following server environment variables and restart. Keep credentials out of version control and do not expose them to the browser.
+1. Join [Amazon Associates Ireland](https://affiliate-program.amazon.ie/) and get final acceptance. Amazon [requires 10 qualified sales in the trailing 30 days](https://affiliate-program.amazon.com/creatorsapi/docs/en-us/troubleshooting/error-codes-and-messages) for Creators API access.
+2. As the primary account owner, sign in to Associates Central and choose **Tools → Creators API → Create Application**. Name your app and add a credential. Save the credential ID, secret and version, and have your Ireland Associates tracking ID ready. See [Amazon’s registration guide](https://affiliate-program.amazon.com/creatorsapi/docs/en-us/onboarding/register-for-creators-api).
+
+Set the following server environment variables and restart. Use a private secrets store for the secret. Do not put credentials in chat, version control, or the browser.
 
 | Variable | Value |
 | --- | --- |
@@ -23,7 +26,7 @@ Set the following server environment variables and restart. Keep credentials out
 | `AMAZON_PARTNER_TAG` | A tracking ID for your Amazon Ireland Associates account |
 | `AMAZON_CREDENTIAL_VERSION` | Optional. Defaults to `3.2` (Europe); set `3.1` or `3.3` if that is the version issued for your credentials |
 
-Amazon requires enrollment and Creators API access for the Irish marketplace. Check the [Amazon.ie Associates operating policies](https://affiliate-program.amazon.ie/help/operating/policies/) before enabling live access on your site.
+If you don’t qualify yet, you can use the sample shelf and browse Amazon.ie directly. [SiteStripe](https://affiliate-program.amazon.ie/help/node/topic/GJMMT7G4C8K4Y3AY) is for creating links, not for supplying live prices to this app. The [Irish Associates policies](https://affiliate-program.amazon.ie/help/operating/policies/) require Creators API credentials and separate written approval for data feeds. No public Amazon.ie book or Kindle deals feed was found that could replace the API. Ask [Amazon Associates Ireland](https://affiliate-program.amazon.ie/contact) to confirm whether the live bookshelf needs separate written approval under the policies on aggregating Product Advertising Content.
 
 The app uses the [Amazon Creators API](https://affiliate-program.amazon.com/creatorsapi/docs/en-us/introduction) over OAuth 2.0. Amazon announced PA-API 5.0's deprecation for 15 May 2026 and directs developers to Creators API. [Amazon's Ireland locale documentation](https://affiliate-program.amazon.com/creatorsapi/docs/en-us/locale-reference/ireland) lists the `www.amazon.ie` marketplace, EUR and the `Books` index; it does not list a separate Kindle index. The app includes whatever qualifying formats the Books index returns. It does not scrape Amazon.
 
