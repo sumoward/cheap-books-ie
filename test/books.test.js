@@ -356,6 +356,31 @@ test('a SearchResult 404 with the documented type skips only that topic', async 
   await assert.rejects(unrelated404(), /Amazon search HTTP 404/);
 });
 
+test('a self-publishing marker blocks every copy of the same ASIN across topics', async () => {
+  const marked = (asin, partial = false) => {
+    const input = item(asin);
+    input.itemInfo.byLineInfo.brand = { displayValue: 'KDP' };
+    if (partial) delete input.itemInfo.title;
+    return input;
+  };
+  const search = makeAmazonSearch({ version: '3.2' }, {
+    topics: ['classics', 'history'],
+    pace: async () => {},
+    fetcher: async (url, init) => {
+      if (url.startsWith('https://api.amazon.co.uk/')) {
+        return Response.json({ access_token: 'mock', expires_in: 3600 });
+      }
+      const { keywords } = JSON.parse(init.body);
+      const items = keywords === 'classics' ? [item('MARKEDLAST'), marked('MARKEDFIRST', true)] :
+        [marked('MARKEDLAST'), item('MARKEDFIRST'), item('UNMARKED')];
+      return Response.json({ searchResult: { items } });
+    },
+  });
+  const { books, excluded } = await search();
+  assert.deepEqual(books.map(book => book.id), ['UNMARKED']);
+  assert.deepEqual(excluded, []);
+});
+
 test('the demo shelf filters sample offers using the shared rules and exposes the exclusion reasons', () => {
   const { books, excluded } = createCatalog(null)();
   assert.ok(books.length >= 30);

@@ -57,6 +57,7 @@ const SELF_PUBLISHING_KEYS = SELF_PUBLISHING.map(compact);
 const EXACT_SELF_PUBLISHING_KEYS = new Set(EXACT_SELF_PUBLISHING.map(compact));
 const AMAZON_IMPRINT_KEYS = AMAZON_IMPRINTS.map(compact);
 const TRADITIONAL_PUBLISHER_KEYS = new Set(TRADITIONAL_PUBLISHERS.map(value => publisherName(value).replaceAll(' ', '')));
+const SELF_PUBLISHED = 'Self-published: ';
 const POSSIBLE_SELF_PUBLISHING = 'Possibly self-published (guess): ';
 
 function matchesAuthor(imprint, authors) {
@@ -84,7 +85,7 @@ function publisherExclusion(publisher, manufacturer, brand, hasNamedPublisher) {
     if (EXACT_SELF_PUBLISHING_KEYS.has(key) || SELF_PUBLISHING_WORDS.test(words) ||
         SELF_PUBLISHING_KEYS.some(marker => key.includes(marker)) ||
         ((!hasNamedPublisher || imprint === publisher) && AMAZON_IMPRINT_KEYS.some(marker => key.includes(marker)))) {
-      return `Self-published: ${imprint}`;
+      return `${SELF_PUBLISHED}${imprint}`;
     }
   }
   const words = normalize(publisher);
@@ -125,8 +126,8 @@ export function toBook(item, checkedAt, { sample = false, onExclude } = {}) {
     onExclude?.({ ...details, reason });
     return null;
   };
-  if (!item.asin || !title) return reject('Book details not provided');
   const publishingReason = publisherExclusion(publisher, manufacturer, brand, Boolean(namedPublisher));
+  if (!item.asin || (!title && !publishingReason.startsWith(SELF_PUBLISHED))) return reject('Book details not provided');
   if (publishingReason) return reject(publishingReason);
 
   const { amount: price, otherCurrency } = lowestPrice(item.offersV2?.listings);
@@ -195,6 +196,7 @@ export function makeAmazonSearch(config, { fetcher = fetch, pace = wait, topics 
   return async function search() {
     const books = new Map();
     const excluded = new Map();
+    const selfPublished = new Set();
     let first = true;
     for (const keywords of topics) {
       for (let itemPage = 1; itemPage <= 10; itemPage++) {
@@ -210,8 +212,13 @@ export function makeAmazonSearch(config, { fetcher = fetch, pace = wait, topics 
         if (!Array.isArray(result?.items)) throw new Error('Invalid Amazon SearchItems reply');
         const checkedAt = new Date().toISOString();
         for (const item of result.items) {
+          if (selfPublished.has(item.asin)) continue;
           const book = toBook(item, checkedAt, { onExclude: entry => {
-            if (entry.reason.startsWith(POSSIBLE_SELF_PUBLISHING)) {
+            if (entry.reason.startsWith(SELF_PUBLISHED)) {
+              selfPublished.add(item.asin);
+              books.delete(item.asin);
+              excluded.delete(item.asin);
+            } else if (entry.reason.startsWith(POSSIBLE_SELF_PUBLISHING)) {
               excluded.set(item.asin, { ...entry, checkedAt });
               books.delete(item.asin);
             }
