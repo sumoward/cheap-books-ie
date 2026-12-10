@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7f2">
+  <meta name="description" content="Find books priced under one euro on Amazon Ireland.">
+  <title>Cheap Books IE — Amazon Ireland book finder</title>
+  <link rel="icon" href="/icon-192.png" type="image/png">
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap top">
+      <a class="brand" href="/">
+        <img src="/icon-192.png" alt="" width="36" height="36">
+        Cheap Books <span>IE</span>
+      </a>
+      <span class="market"><span aria-hidden="true"></span> Amazon Ireland</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="headline">
+      <div class="hero-copy">
+        <p class="eyebrow">THE ONE-EURO BOOKSHELF</p>
+        <h1 id="headline">Good books.<br><em>Small change.</em></h1>
+        <p>Find books priced under €1 on Amazon Ireland. Listings with missing publisher details or known self-publishing imprints are left out.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 380 240" fill="none">
+          <circle cx="199" cy="118" r="102" fill="#dce6d6"/>
+          <circle cx="199" cy="118" r="88" stroke="#a1b49c" stroke-dasharray="2 6"/>
+          <path d="M83 171l116 29 115-29v-14l-115 26-116-26z" fill="#173e34"/>
+          <path d="M90 154l109 32 109-32v15l-109 26-109-26z" fill="#fcf4db" stroke="#173e34" stroke-width="2"/>
+          <path d="M199 179c-25-31-69-43-108-44l15-67c39 4 76 20 93 48 17-28 54-44 93-48l15 67c-39 1-83 13-108 44z" fill="#fffaea" stroke="#173e34" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M199 118v61m-77-89c26 6 43 14 59 30m-63-15c26 6 43 14 60 30m-64-15c25 5 43 14 61 30m101-60c-26 6-43 14-59 30m63-15c-26 6-43 14-60 30m64-15c-25 5-43 14-61 30" stroke="#6d826c" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="293" cy="64" r="26" fill="#efc477" stroke="#173e34" stroke-width="3"/>
+          <text x="293" y="73" text-anchor="middle" font-family="Georgia, serif" font-size="28" fill="#173e34">€</text>
+          <path d="M81 78v18m-9-9h18m236 34v18m-9-9h18M127 57v12m-6-6h12" stroke="#53765b" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </section>
+
+    <p id="notice" class="notice">Loading the bookshelf…</p>
+    <noscript><p>Turn on JavaScript to browse the bookshelf.</p></noscript>
+
+    <section class="shelf" aria-labelledby="shelf-title">
+      <div class="section-head">
+        <h2 id="shelf-title" tabindex="-1">The bookshelf</h2>
+        <button id="refresh" type="button" hidden>Refresh Amazon listings</button>
+      </div>
+      <div class="sample-detail-feedback">
+        <p id="sample-detail-status" role="status"></p>
+        <button id="dismiss-sample-notice" type="button" aria-label="Dismiss sample book notice" hidden>Dismiss</button>
+      </div>
+      <div class="controls">
+        <form id="search-form" class="search" role="search">
+          <label class="sr-only" for="search">Search by title, author, publisher or format</label>
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="1.8"/><path d="m15 15 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input id="search" type="search" placeholder="Title, author, publisher" enterkeyhint="search" maxlength="200">
+          <button id="clear-search" type="button" hidden>Clear search</button>
+        </form>
+        <label class="sort"><span class="sr-only">Sort by</span>
+          <select id="sort">
+            <option value="asc">Lowest price</option>
+            <option value="desc">Highest price</option>
+          </select>
+        </label>
+      </div>
+      <p id="results" class="count"></p>
+      <p id="announcements" class="sr-only" role="status"></p>
+      <details id="exclusions" hidden>
+        <summary id="exclusions-summary">Show excluded</summary>
+        <p id="excluded-description">These fictional listings did not qualify for the sample bookshelf.</p>
+        <ul id="excluded-books"></ul>
+      </details>
+      <ul id="books" class="books"></ul>
+      <nav id="pagination" class="pagination" aria-label="Bookshelf pages" hidden>
+        <button id="previous" type="button">Previous</button>
+        <span id="current-page"></span>
+        <button id="next" type="button">Next</button>
+      </nav>
+      <details id="pricing" hidden>
+        <summary>About prices, delivery and coverage</summary>
+        <p>Product prices and availability are accurate as of the date/time indicated and are subject to change. Any price and availability information displayed on Amazon.ie at the time of purchase will apply to the purchase of this product.</p>
+        <p>Prices are for the book, not delivery. Amazon limits search coverage, and its publisher metadata does not identify every self-published book. The bookshelf is not an exhaustive list.</p>
+      </details>
+    </section>
+
+    <section id="live-setup" class="info-panel" tabindex="-1" aria-labelledby="live-setup-title" hidden>
+      <h2 id="live-setup-title">How to get live listings</h2>
+      <ol>
+        <li>Join <a href="https://affiliate-program.amazon.ie/">Amazon Associates Ireland</a>. Amazon must review and give final acceptance to your Associates account.</li>
+        <li>Meet the <a href="https://affiliate-program.amazon.com/creatorsapi/docs/en-us/troubleshooting/error-codes-and-messages">Creators API eligibility rule</a>: 10 qualified sales in the trailing 30 days.</li>
+        <li>As the primary account owner, open <strong>Tools → Creators API → Create Application</strong>. Name the app and add a credential. See <a href="https://affiliate-program.amazon.com/creatorsapi/docs/en-us/onboarding/register-for-creators-api">Amazon’s registration guide</a>.</li>
+        <li>On the server, set <code>AMAZON_CLIENT_ID</code> to the credential ID, <code>AMAZON_CLIENT_SECRET</code> to the secret, and <code>AMAZON_PARTNER_TAG</code> to your Irish Associates tracking ID. Set <code>AMAZON_CREDENTIAL_VERSION</code> if it differs from the default EU version (3.2). Store the secret privately and restart the app; don’t paste the secret into chat or any app form. See the <a href="/readme">setup README</a>.</li>
+      </ol>
+      <p>If you don’t qualify yet, you can still try the fictional shelf and browse Amazon.ie directly. <a href="https://affiliate-program.amazon.ie/help/node/topic/GJMMT7G4C8K4Y3AY">SiteStripe</a> makes links, not live price data for the app.</p>
+      <p>Before enabling live listings, check the <a href="https://affiliate-program.amazon.ie/help/operating/policies/">Irish Associates policies</a> and <a href="https://affiliate-program.amazon.ie/contact">ask Amazon Associates</a> whether this bookshelf needs separate written approval.</p>
+      <a href="#shelf-title">Back to the bookshelf</a>
+    </section>
+  </main>
+  <dialog id="sample-detail" aria-labelledby="sample-detail-title" aria-describedby="sample-detail-notice sample-detail-publisher sample-detail-price">
+    <h2 id="sample-detail-title" tabindex="-1" autofocus></h2>
+    <p id="sample-detail-notice">This is a fictional sample, not an Amazon.ie offer.</p>
+    <p id="sample-detail-author"></p>
+    <p id="sample-detail-publisher"></p>
+    <p id="sample-detail-format"></p>
+    <p id="sample-detail-price"></p>
+    <p id="sample-detail-list-price"></p>
+    <form method="dialog">
+      <button type="submit">Close</button>
+    </form>
+  </dialog>
+  <footer class="wrap footer">
+    <span id="disclosure" hidden>As an Amazon Associate I earn from qualifying purchases.</span>
+    <a href="https://app.devin.ai/sessions/72d15118d74f4d75809da9d6e2c19b42">Request changes <span aria-hidden="true">↗</span></a>
+  </footer>
+</body>
+</html>
