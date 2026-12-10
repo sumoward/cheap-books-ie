@@ -142,6 +142,44 @@ test('matching an author is a labelled guess even for a mononym, long name or un
   assert.equal(toBook(input)?.publisher, 'Starlight Imprint');
 });
 
+test('stacked imprint and corporate suffixes do not hide an author match', () => {
+  for (const publisher of ['Seamus Byrne Press Ltd', 'Seamus Byrne Publishing LLC',
+    'Seamus Byrne Publishing House', 'Seamus Byrne Ltd', 'Séamus Byrne & Sons, Ltd.']) {
+    const input = item();
+    input.itemInfo.byLineInfo.contributors = [{ roleType: 'author', name: 'Seamus Byrne' }];
+    input.itemInfo.byLineInfo.publisher = { displayValue: publisher };
+    assert.equal(rejection(input), `Possibly self-published (guess): publisher matches the author (${publisher})`);
+  }
+  const input = item();
+  const byline = input.itemInfo.byLineInfo;
+  byline.contributors = [{ roleType: 'author', name: 'Byrne, Séamus' }];
+  byline.publisher = { displayValue: 'Starlight Imprint' };
+  byline.manufacturer = { displayValue: 'Seamus Byrne Publications, L.L.C.' };
+  assert.equal(rejection(input), 'Possibly self-published (guess): manufacturer matches the author (Seamus Byrne Publications, L.L.C.)');
+});
+
+test('traditional publisher exceptions cover suffixed imprints and known aliases', () => {
+  for (const [author, publisher] of [
+    ['Usborne', 'Usborne Publishing'], ['Usborne', 'Usborne Books'], ['British Museum', 'British Museum Press'],
+    ['Harvard Business Review', 'Harvard Business Review Press'], ['Harvard Business Review', 'HBR Press'],
+    ['Lonely Planet', 'Lonely Planet Publications'], ['National Geographic', 'National Geographic Books'],
+    ['Financial Times', 'Financial Times Publishing'], ['Financial Times', 'FT Publishing'],
+    ['DK', 'DK Books'], ['Michelin', 'Michelin Editions'], ['Time Out', 'Time Out Books'],
+    ['FT', 'FT'], ['HBR', 'HBR'], ['DK', 'Dorling Kindersley Limited'], ['OUP', 'Oxford University Press Ltd'],
+    ['Financial Times Publishing House', 'Financial Times'],
+  ]) {
+    const input = item();
+    input.itemInfo.byLineInfo.contributors = [{ roleType: 'author', name: author }];
+    input.itemInfo.byLineInfo.publisher = { displayValue: publisher };
+    assert.equal(toBook(input)?.publisher, publisher);
+  }
+  const input = item();
+  input.itemInfo.byLineInfo.contributors = [{ roleType: 'author', name: 'DK' }];
+  input.itemInfo.byLineInfo.publisher = { displayValue: 'DK Books' };
+  input.itemInfo.byLineInfo.manufacturer = { displayValue: 'KDP' };
+  assert.equal(rejection(input), 'Self-published: KDP');
+});
+
 test('price checks keep €0.00, €0.99 and €0.995 and exclude the €1 threshold and above', () => {
   const input = item();
   const listings = values => { input.offersV2.listings = values; };

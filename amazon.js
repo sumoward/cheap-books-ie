@@ -33,10 +33,10 @@ const TRADITIONAL_PUBLISHERS = [
   "O'Brien Press", "The O'Brien Press", 'Lilliput', 'The Lilliput Press', 'Bodley Head',
   'Rough Guides', 'National Geographic', 'The Economist', 'British Museum', 'Ordnance Survey', "Reader's Digest",
   'Encyclopaedia Britannica', 'Encyclopedia Britannica', 'Britannica', 'World Health Organization', 'WHO',
-  'Guinness World Records', "Fodor's", "Fodor's Travel", 'Financial Times', 'New Scientist', 'Harvard Business Review',
+  'Guinness World Records', "Fodor's", "Fodor's Travel", 'Financial Times', 'FT', 'New Scientist', 'Harvard Business Review', 'HBR',
   'Usborne', 'Michelin', 'Time Out', 'BBC Books', 'BBC',
 ];
-const PUBLISHER_SUFFIX = / (?:press|books|publishing|publications|media|editions)$/u;
+const PUBLISHER_SUFFIXES = /(?: (?:press|publish(?:ing|ers?)|publications?|books?|house|editions?|media|group|ltd|limited|llc|l l c|inc|co|company|gmbh|plc|p l c|sa|s a|sarl|s a r l|bv|b v|pty|(?:and )?sons))+$/u;
 const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
 
 function normalize(value) {
@@ -48,21 +48,24 @@ function compact(value) {
   return normalize(value).replaceAll(' ', '');
 }
 
+function publisherName(value) {
+  return normalize(value).replace(PUBLISHER_SUFFIXES, '');
+}
+
 const SELF_PUBLISHING_KEYS = SELF_PUBLISHING.map(compact);
 const EXACT_SELF_PUBLISHING_KEYS = new Set(EXACT_SELF_PUBLISHING.map(compact));
 const AMAZON_IMPRINT_KEYS = AMAZON_IMPRINTS.map(compact);
-const TRADITIONAL_PUBLISHER_KEYS = new Set(TRADITIONAL_PUBLISHERS.map(compact));
+const TRADITIONAL_PUBLISHER_KEYS = new Set(TRADITIONAL_PUBLISHERS.map(value => publisherName(value).replaceAll(' ', '')));
 const POSSIBLE_SELF_PUBLISHING = 'Possibly self-published (guess): ';
 
 function matchesAuthor(imprint, authors) {
-  const name = normalize(imprint);
-  if (!name || TRADITIONAL_PUBLISHER_KEYS.has(compact(imprint))) return false;
-  const base = name.replace(PUBLISHER_SUFFIX, '');
+  const name = publisherName(imprint);
+  if (!name || TRADITIONAL_PUBLISHER_KEYS.has(name.replaceAll(' ', ''))) return false;
   return authors.some(author => {
     const parts = /^([^,]+),([^,]+)$/.exec(author);
-    const names = [normalize(author)];
-    if (parts) names.push(normalize(`${parts[2]} ${parts[1]}`));
-    return names.some(authorName => authorName && (authorName === name || authorName === base));
+    const names = [publisherName(author)];
+    if (parts) names.push(publisherName(`${parts[2]} ${parts[1]}`));
+    return names.includes(name);
   });
 }
 
