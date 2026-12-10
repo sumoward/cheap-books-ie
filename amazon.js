@@ -98,14 +98,17 @@ export function toBook(item, checkedAt, { sample = false, onExclude } = {}) {
   const manufacturer = byline?.manufacturer?.displayValue?.trim();
   const publisher = namedPublisher || manufacturer || '';
   const title = info?.title?.displayValue?.trim() || '';
-  const reject = reason => {
-    onExclude?.({ title, reason });
-    return null;
-  };
-  if (!item.asin || !title) return reject('Book details not provided');
   const authors = (byline?.contributors ?? [])
     .filter(person => person.roleType?.toLowerCase() === 'author' || person.role?.toLowerCase() === 'author')
     .map(person => person.name).filter(Boolean);
+  const details = {
+    title, author: authors.join(', '), publisher, format: info?.classifications?.binding?.displayValue ?? '',
+  };
+  const reject = reason => {
+    onExclude?.({ ...details, reason });
+    return null;
+  };
+  if (!item.asin || !title) return reject('Book details not provided');
   const publishingReason = publisherExclusion(publisher, authors, manufacturer, byline?.brand?.displayValue, Boolean(namedPublisher));
   if (publishingReason) return reject(publishingReason);
 
@@ -124,8 +127,7 @@ export function toBook(item, checkedAt, { sample = false, onExclude } = {}) {
   }
   const image = item.images?.primary?.medium?.url;
   return {
-    id: item.asin, title, author: authors.join(', '), publisher,
-    format: info?.classifications?.binding?.displayValue ?? '', price, url, checkedAt,
+    id: item.asin, ...details, price, url, checkedAt,
     image: /^https:\/\//i.test(image ?? '') ? image : '',
   };
 }

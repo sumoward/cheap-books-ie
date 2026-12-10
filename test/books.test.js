@@ -222,6 +222,10 @@ test('the demo shelf filters sample offers using the shared rules and exposes th
     'Current price not provided',
   ]);
   assert.equal(excluded.find(book => book.title === 'The Pinewood Path')?.reason, 'Current price not provided');
+  assert.deepEqual(excluded.find(book => book.title === 'The Red Door'), {
+    title: 'The Red Door', author: 'Seamus Byrne', publisher: 'Seamus Byrne Press', format: 'Paperback',
+    reason: 'Self-published: publisher matches the author (Seamus Byrne Press)',
+  });
 });
 
 test('catalogue shares refreshes, enforces cooldown and hides expired content after an error', async () => {

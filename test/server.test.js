@@ -41,12 +41,14 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
     assert.deepEqual(await missing.json(), { error: 'Not found' });
   }
 
-  await t.test('normalizes overlong saved searches and ignores unsupported page parameters', async () => {
+  await t.test('normalizes overlong saved searches and invalid page parameters, preserving valid shelf state', async () => {
     const oversized = await fetch(`${origin}/?q=${'z'.repeat(5000)}&sort=desc&page=9999999999999999`, { redirect: 'manual' });
     assert.equal(oversized.status, 302);
     assert.equal(oversized.headers.get('location'), `/?q=${'z'.repeat(200)}&sort=desc`);
     assert.equal((await fetch(origin + oversized.headers.get('location'))).status, 200);
     const invalidPage = await fetch(`${origin}/?page=abc`, { redirect: 'manual' });
     assert.equal(invalidPage.headers.get('location'), '/');
+    const page = await fetch(`${origin}/?page=2&excluded=1`, { redirect: 'manual' });
+    assert.equal(page.status, 200);
   });
 });

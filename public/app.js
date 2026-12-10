@@ -10,6 +10,7 @@ const clearSearch = el('clear-search');
 const previous = el('previous');
 const next = el('next');
 const sampleDetail = el('sample-detail');
+const exclusions = el('exclusions');
 const PAGE_SIZE = 24;
 const priceFormat = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', roundingMode: 'floor' });
 const timeFormat = new Intl.DateTimeFormat('en-IE', {
@@ -106,13 +107,8 @@ function renderCatalogStatus() {
     catalog.refreshIn > 0 ? `Refresh in ${Math.ceil(catalog.refreshIn / 60_000)} min` : 'Refresh Amazon listings';
   el('pricing').hidden = sample;
   el('disclosure').hidden = sample;
-  el('exclusions').hidden = !sample;
+  exclusions.hidden = !sample;
   el('live-setup').hidden = !sample;
-  if (sample) {
-    el('exclusions-summary').textContent = `Show excluded (${catalog.excluded.length})`;
-    el('excluded-books').replaceChildren(...catalog.excluded.map(({ title, reason }) =>
-      element('li', '', `${title} — ${reason}`)));
-  }
 }
 
 function updateResults(message) {
@@ -124,28 +120,50 @@ function updateResults(message) {
   }
 }
 
+function searchKey(text = '') {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('en-IE');
+}
+
+function matchesSearch(book, query) {
+  return [book.title, book.author, book.publisher, book.format].some(value => searchKey(value).includes(query));
+}
+
 function render() {
   if (!catalog) return;
   const sample = catalog.mode === 'sample';
-  const query = search.value.trim().toLocaleLowerCase('en-IE');
+  const query = searchKey(search.value.trim());
   const matches = catalog.books.filter(book =>
     (sample || Date.now() - Date.parse(book.checkedAt) < 86_400_000) &&
-    [book.title, book.author, book.publisher, book.format].some(value => value.toLocaleLowerCase('en-IE').includes(query)));
+    matchesSearch(book, query));
+  const excluded = sample ? catalog.excluded.filter(book => matchesSearch(book, query)) : [];
+  if (sample) {
+    el('exclusions-summary').textContent = `Show excluded (${excluded.length})`;
+    el('excluded-description').textContent = excluded.length ? 'These fictional listings did not qualify for the sample bookshelf.' :
+      'No excluded listings match your search.';
+    el('excluded-books').replaceChildren(...excluded.map(({ title, reason }) =>
+      element('li', '', `${title} — ${reason}`)));
+  }
   const direction = sort.value === 'asc' ? 1 : -1;
   matches.sort((a, b) => direction * (a.price - b.price) || a.title.localeCompare(b.title, 'en-IE'));
   const unavailable = catalog.status === 'error' && !catalog.hasSnapshot;
-  updateResults(matches.length ? `${matches.length} ${sample ? 'sample ' : ''}${matches.length === 1 ? 'book' : 'books'}` :
+  const count = matches.length ? `${matches.length} ${sample ? 'sample ' : ''}${matches.length === 1 ? 'book' : 'books'}` :
     catalog.status === 'loading' ? 'Looking for books…' :
     unavailable ? 'No listings available' :
-    query ? 'No books match your search.' : 'No qualifying books found in this search.');
+    query ? 'No eligible books match your search.' : 'No qualifying books found in this search.';
+  const excludedCount = excluded.length === 1 ? '1 excluded listing matches' : `${excluded.length} excluded listings match`;
+  updateResults(query && excluded.length ? `${count}${matches.length ? '.' : ''} ${excludedCount} — see Show excluded.` : count);
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
-  page = Math.min(page, pageCount);
-  const start = (page - 1) * PAGE_SIZE;
+  const currentPage = Math.min(page, pageCount);
+  if (sample || catalog.status === 'ready' || catalog.hasSnapshot) {
+    page = currentPage;
+    saveState();
+  }
+  const start = (currentPage - 1) * PAGE_SIZE;
   books.replaceChildren(...matches.slice(start, start + PAGE_SIZE).map(book => renderBook(book, sample)));
   el('pagination').hidden = pageCount === 1;
-  previous.disabled = page === 1;
-  next.disabled = page === pageCount;
-  el('current-page').textContent = `Page ${page} of ${pageCount}`;
+  previous.disabled = currentPage === 1;
+  next.disabled = currentPage === pageCount;
+  el('current-page').textContent = `Page ${currentPage} of ${pageCount}`;
 }
 
 async function load(path = '/api/books', method = 'GET') {
@@ -160,7 +178,7 @@ async function load(path = '/api/books', method = 'GET') {
   } catch {
     catalog = undefined;
     books.replaceChildren();
-    el('exclusions').hidden = true;
+    exclusions.hidden = true;
     el('pagination').hidden = true;
     updateResults('The bookshelf could not be loaded. Retrying shortly…');
     notice.textContent = 'The bookshelf could not be loaded. Retrying shortly…';
@@ -171,22 +189,41 @@ async function load(path = '/api/books', method = 'GET') {
 
 function restoreFilters() {
   const filters = new URLSearchParams(window.location.search);
-  search.value = filters.get('q') ?? '';
+  search.value = cappedSearch(filters.get('q') ?? '');
   sort.value = filters.get('sort') === 'desc' ? 'desc' : 'asc';
-  changeFilters();
+  const rawPage = filters.get('page');
+  const savedPage = Number(rawPage);
+  page = rawPage && /^[1-9]\d*$/.test(rawPage) && Number.isSafeInteger(savedPage) ? savedPage : 1;
+  exclusions.open = filters.get('excluded') === '1';
+  clearSearch.hidden = !search.value;
+  saveState();
+  render();
 }
 
-function changeFilters() {
-  search.value = search.value.slice(0, search.maxLength).toWellFormed();
-  clearSearch.hidden = !search.value;
+function cappedSearch(text) {
+  return text.slice(0, search.maxLength).toWellFormed();
+}
+
+function saveState() {
   const url = new URL(window.location.href);
-  url.searchParams.delete('page');
   if (search.value.trim()) url.searchParams.set('q', search.value.trim());
   else url.searchParams.delete('q');
   if (sort.value === 'desc') url.searchParams.set('sort', 'desc');
   else url.searchParams.delete('sort');
+  if (page > 1) url.searchParams.set('page', page);
+  else url.searchParams.delete('page');
+  if (exclusions.open) url.searchParams.set('excluded', '1');
+  else url.searchParams.delete('excluded');
   if (window.location.href !== url.href) history.replaceState(null, '', url);
-  page = 1;
+}
+
+function changeFilters() {
+  search.value = cappedSearch(search.value);
+  clearSearch.hidden = !search.value;
+  const filters = new URLSearchParams(window.location.search);
+  if (search.value.trim() !== (filters.get('q') ?? '') ||
+      sort.value !== (filters.get('sort') === 'desc' ? 'desc' : 'asc')) page = 1;
+  saveState();
   render();
 }
 
@@ -203,6 +240,7 @@ clearSearch.addEventListener('click', () => {
   search.focus();
 });
 window.addEventListener('popstate', restoreFilters);
+exclusions.addEventListener('toggle', saveState);
 previous.addEventListener('click', () => { page--; render(); });
 next.addEventListener('click', () => { page++; render(); });
 refresh.addEventListener('click', () => {

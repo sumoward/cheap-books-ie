@@ -29,9 +29,11 @@ const server = createServer(async (req, res) => {
   if (req.method === 'GET' && route === '/' && req.url.startsWith('/?')) {
     const params = new URLSearchParams(req.url.slice(2));
     const query = params.get('q');
-    if (query?.length > 200 || params.has('page')) {
+    const page = params.get('page');
+    const invalidPage = page !== null && (!/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page)));
+    if (query?.length > 200 || invalidPage) {
       if (query?.length > 200) params.set('q', query.slice(0, 200).toWellFormed());
-      params.delete('page');
+      if (invalidPage) params.delete('page');
       res.writeHead(302, { Location: params.size ? `/?${params}` : '/' });
       return res.end();
     }
