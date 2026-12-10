@@ -333,6 +333,29 @@ test('Creators API uses the EU OAuth endpoint, paginates and deduplicates', asyn
   assert.equal(excluded[0].reason, 'Possibly self-published (guess): publisher matches the author (A. Writer Books)');
 });
 
+test('a SearchResult 404 with the documented type skips only that topic', async () => {
+  const config = { version: '3.2' };
+  const topics = ['classics', 'poetry', 'history'];
+  const fetcher = async (url, init) => {
+    if (url.startsWith('https://api.amazon.co.uk/')) {
+      return Response.json({ access_token: 'mock', expires_in: 3600 });
+    }
+    const { keywords } = JSON.parse(init.body);
+    if (keywords === 'poetry') {
+      return Response.json({ type: 'ResourceNotFoundException', resourceType: 'SearchResult' }, { status: 404 });
+    }
+    return Response.json({ searchResult: { items: [item(keywords)] } });
+  };
+  const search = makeAmazonSearch(config, { topics, fetcher, pace: async () => {} });
+  assert.deepEqual((await search()).books.map(book => book.id), ['classics', 'history']);
+  const unrelated404 = makeAmazonSearch(config, {
+    topics: ['poetry'],
+    fetcher: (url, init) => url.startsWith('https://api.amazon.co.uk/') ? fetcher(url, init) :
+      Response.json({ type: 'ResourceNotFoundException', resourceType: 'Item' }, { status: 404 }),
+  });
+  await assert.rejects(unrelated404(), /Amazon search HTTP 404/);
+});
+
 test('the demo shelf filters sample offers using the shared rules and exposes the exclusion reasons', () => {
   const { books, excluded } = createCatalog(null)();
   assert.ok(books.length >= 30);

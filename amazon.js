@@ -172,8 +172,9 @@ export function makeAmazonSearch(config, { fetcher = fetch, pace = wait, topics 
     });
     const body = await response.json();
     if (url === SEARCH && response.status === 404 &&
-        body.__type === 'com.amazon.creators#ResourceNotFoundException' &&
-        body.resourceType === 'SearchResult') return { searchResult: { items: [] } };
+        body?.resourceType === 'SearchResult' &&
+        (body.type === 'ResourceNotFoundException' ||
+          body.__type === 'com.amazon.creators#ResourceNotFoundException')) return { searchResult: { items: [] } };
     if (!response.ok) throw new Error(`Amazon ${url === SEARCH ? 'search' : 'authentication'} HTTP ${response.status}`);
     return body;
   }
