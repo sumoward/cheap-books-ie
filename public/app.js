@@ -99,6 +99,7 @@ function renderCatalogStatus() {
   el('pricing').hidden = sample;
   el('disclosure').hidden = sample;
   el('exclusions').hidden = !sample;
+  el('live-setup').hidden = !sample;
   if (sample) {
     el('exclusions-summary').textContent = `Show excluded (${catalog.excluded.length})`;
     el('excluded-books').replaceChildren(...catalog.excluded.map(({ title, reason }) =>

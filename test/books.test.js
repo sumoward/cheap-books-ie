@@ -36,7 +36,9 @@ test('publisher filter rejects missing values and known self-publishing imprints
     'Barnes & Noble Press', 'Publication indépendante', 'Publicación independiente', 'Selbstverlag',
     'Austin Macauley Publishers', 'FriesenPress', 'Balboa Press', 'Archway Publishing',
     'Dorrance Publishing', 'Trafford Publishing', 'WestBow Press', 'Page Publishing',
-    'Xulon Press', 'iUniverse', 'Xlibris', 'Outskirts Press']) {
+    'Xulon Press', 'iUniverse', 'Xlibris', 'Outskirts Press',
+    'Amazon KDP', 'Amazon CreateSpace', 'Amazon Kindle Direct Publishing', 'Published by CreateSpace',
+    'A Smashwords Edition', 'KDP Print', 'KDP Publishing', 'Lulu Publishing', 'Blurb Books', 'BoD GmbH']) {
     const input = item();
     input.itemInfo.byLineInfo.publisher = { displayValue: imprint };
     assert.equal(rejection(input), `Self-published: ${imprint}`);
@@ -58,6 +60,17 @@ test('publisher filter rejects missing values and known self-publishing imprints
   assert.equal(toBook(input).publisher, 'Ordinary Press');
 });
 
+test('a clear self-publishing manufacturer marker still counts with an explicit publisher', () => {
+  const input = item();
+  input.itemInfo.byLineInfo.publisher = { displayValue: 'Starlight Imprint' };
+  for (const manufacturer of ['KDP', 'Independently published']) {
+    input.itemInfo.byLineInfo.manufacturer = { displayValue: manufacturer };
+    assert.equal(rejection(input), `Self-published: ${manufacturer}`);
+  }
+  input.itemInfo.byLineInfo.manufacturer = { displayValue: 'Lightning Source' };
+  assert.equal(toBook(input).publisher, 'Starlight Imprint');
+});
+
 test('publisher filter recognizes the author, keeps Unicode imprints and ignores a printer for a named publisher', () => {
   const input = item();
   const byline = input.itemInfo.byLineInfo;
@@ -66,6 +79,9 @@ test('publisher filter recognizes the author, keeps Unicode imprints and ignores
     byline.publisher = { displayValue: imprint };
     assert.equal(rejection(input), `Self-published: publisher matches the author (${imprint})`);
   }
+  byline.contributors = [{ roleType: 'author', name: 'Byrne, Seamus' }];
+  byline.publisher = { displayValue: 'Seamus Byrne Press' };
+  assert.equal(rejection(input), 'Self-published: publisher matches the author (Seamus Byrne Press)');
   for (const [imprint, printer] of [['Penguin Classics', 'Lightning Source UK Ltd'],
     ['Cambridge University Press', 'Lightning Source'], ['Independent Book Press', 'Lightning Source'],
     ['講談社', 'Lightning Source'], ['АСТ', 'Lightning Source'], ['Εκδόσεις Πατάκη', 'Lightning Source'],
@@ -78,6 +94,21 @@ test('publisher filter recognizes the author, keeps Unicode imprints and ignores
     byline.publisher = { displayValue: imprint };
     byline.manufacturer = { displayValue: 'Faber & Faber' };
     assert.equal(toBook(input).publisher, 'Faber & Faber');
+  }
+});
+
+test('corporate authors and traditional imprints do not trip author-name or platform detection', () => {
+  for (const [author, publisher] of [
+    ['Lonely Planet', 'Lonely Planet'], ['DK', 'DK Publishing'], ['Collins', 'William Collins'],
+    ['Oxford University Press', 'Oxford University Press'], ['Oxford University Press', 'OUP'],
+    ['Alder House Press', 'Alder House Press'], ['National Library', 'National Library'],
+    ...['Penguin', 'Faber', 'HarperCollins', 'Bloomsbury', 'Pan Macmillan', 'Gill Books',
+      "O'Brien Press", 'Lilliput', 'Bodley Head'].map(name => [name, name]),
+  ]) {
+    const input = item();
+    input.itemInfo.byLineInfo.contributors = [{ roleType: 'author', name: author }];
+    input.itemInfo.byLineInfo.publisher = { displayValue: publisher };
+    assert.equal(toBook(input)?.publisher, publisher);
   }
 });
 

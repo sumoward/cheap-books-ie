@@ -16,15 +16,23 @@ const TOPICS = ['fiction', 'classics', 'mystery', 'romance', 'fantasy', 'history
 const SELF_PUBLISHING = [
   'independently published', 'independent publishing platform', 'self published',
   'self publishing', 'privately published', 'createspace', 'kindle direct publishing',
-  'lulu press', 'lulu.com', 'draft2digital', 'smashwords', 'bookbaby', 'ingramspark',
+  'kdp', 'lulu press', 'lulu publishing', 'lulu.com', 'blurb', 'draft2digital', 'smashwords', 'bookbaby', 'ingramspark',
   'authorhouse', 'xlibris', 'iuniverse', 'outskirts press', 'kobo writing life',
-  'bod books on demand', 'books on demand', 'publishdrive', 'streetlib', 'barnes & noble press',
+  'books on demand', 'publishdrive', 'streetlib', 'barnes & noble press',
   'publication indépendante', 'publicación independiente', 'selbstverlag', 'austin macauley',
   'friesenpress', 'balboa press', 'archway publishing', 'dorrance', 'trafford publishing',
   'westbow press', 'page publishing', 'xulon press',
 ];
-const EXACT_SELF_PUBLISHING = ['self', 'the author', 'kdp', 'lulu', 'blurb', 'bod', 'trafford'];
+const EXACT_SELF_PUBLISHING = ['self', 'the author', 'trafford'];
+const SELF_PUBLISHING_WORDS = /(?:^| )(?:lulu|bod|b o d)(?: |$)/;
 const AMAZON_IMPRINTS = ['amazon digital services', 'amazon media eu', 'amazon fulfillment'];
+const TRADITIONAL_PUBLISHERS = [
+  'Lonely Planet', 'DK', 'DK Publishing', 'Dorling Kindersley', 'Collins', 'William Collins',
+  'Oxford University Press', 'OUP', 'Penguin', 'Penguin Books', 'Penguin Classics',
+  'Faber', 'Faber & Faber', 'HarperCollins', 'Bloomsbury', 'Pan Macmillan',
+  'Gill Books', "O'Brien Press", "The O'Brien Press", 'Lilliput', 'The Lilliput Press', 'Bodley Head',
+];
+const ORGANIZATION_WORDS = /(?:^| )(?:press|publishing|publishers?|publications?|university|planet|books?|ltd|limited|inc|llc|company|group|society|association|institute|foundation|media|corporation|department|team|collective|library)(?: |$)/;
 const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
 
 function normalize(value) {
@@ -39,12 +47,23 @@ function compact(value) {
 const SELF_PUBLISHING_KEYS = SELF_PUBLISHING.map(compact);
 const EXACT_SELF_PUBLISHING_KEYS = new Set(EXACT_SELF_PUBLISHING.map(compact));
 const AMAZON_IMPRINT_KEYS = AMAZON_IMPRINTS.map(compact);
+const TRADITIONAL_PUBLISHER_KEYS = new Set(TRADITIONAL_PUBLISHERS.map(compact));
 
-function publisherExclusion(publisher, authors, brand, hasNamedPublisher) {
-  for (const imprint of [publisher, brand]) {
-    const key = compact(imprint);
-    if (EXACT_SELF_PUBLISHING_KEYS.has(key) || SELF_PUBLISHING_KEYS.some(marker => key.startsWith(marker)) ||
-        ((!hasNamedPublisher || imprint === publisher) && AMAZON_IMPRINT_KEYS.some(marker => key.startsWith(marker)))) {
+function authorMatchesPublisher(author, publisher) {
+  const name = normalize(author);
+  if (!name.includes(' ') || ORGANIZATION_WORDS.test(name) || TRADITIONAL_PUBLISHER_KEYS.has(compact(author))) return false;
+  const reversedName = /^([^,]+),([^,]+)$/.exec(author);
+  const names = reversedName ? [name, normalize(`${reversedName[2]} ${reversedName[1]}`)] : [name];
+  return names.some(candidate => publisher.includes(` ${candidate} `));
+}
+
+function publisherExclusion(publisher, authors, manufacturer, brand, hasNamedPublisher) {
+  for (const imprint of [publisher, manufacturer, brand]) {
+    const words = normalize(imprint);
+    const key = words.replaceAll(' ', '');
+    if (EXACT_SELF_PUBLISHING_KEYS.has(key) || SELF_PUBLISHING_WORDS.test(words) ||
+        SELF_PUBLISHING_KEYS.some(marker => key.includes(marker)) ||
+        ((!hasNamedPublisher || imprint === publisher) && AMAZON_IMPRINT_KEYS.some(marker => key.includes(marker)))) {
       return `Self-published: ${imprint}`;
     }
   }
@@ -52,10 +71,10 @@ function publisherExclusion(publisher, authors, brand, hasNamedPublisher) {
   if (!words || ['unknown', 'notavailable', 'none', 'na'].includes(compact(publisher))) {
     return 'Publisher not provided';
   }
-  if (authors.some(author => {
-    const name = normalize(author);
-    return name && ` ${words} `.includes(` ${name} `);
-  })) return `Self-published: publisher matches the author (${publisher})`;
+  if (!TRADITIONAL_PUBLISHER_KEYS.has(compact(publisher)) &&
+      authors.some(author => authorMatchesPublisher(author, ` ${words} `))) {
+    return `Self-published: publisher matches the author (${publisher})`;
+  }
   return '';
 }
 
@@ -76,7 +95,8 @@ export function toBook(item, checkedAt, { sample = false, onExclude } = {}) {
   const info = item.itemInfo;
   const byline = info?.byLineInfo;
   const namedPublisher = byline?.publisher?.displayValue?.trim();
-  const publisher = namedPublisher || byline?.manufacturer?.displayValue?.trim() || '';
+  const manufacturer = byline?.manufacturer?.displayValue?.trim();
+  const publisher = namedPublisher || manufacturer || '';
   const title = info?.title?.displayValue?.trim() || '';
   const reject = reason => {
     onExclude?.({ title, reason });
@@ -86,7 +106,7 @@ export function toBook(item, checkedAt, { sample = false, onExclude } = {}) {
   const authors = (byline?.contributors ?? [])
     .filter(person => person.roleType?.toLowerCase() === 'author' || person.role?.toLowerCase() === 'author')
     .map(person => person.name).filter(Boolean);
-  const publishingReason = publisherExclusion(publisher, authors, byline?.brand?.displayValue, Boolean(namedPublisher));
+  const publishingReason = publisherExclusion(publisher, authors, manufacturer, byline?.brand?.displayValue, Boolean(namedPublisher));
   if (publishingReason) return reject(publishingReason);
 
   const { amount: price, otherCurrency } = lowestPrice(item.offersV2?.listings);
