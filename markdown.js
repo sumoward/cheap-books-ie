@@ -53,7 +53,7 @@ export function renderMarkdown(markdown) {
       const header = tableRow(line, 'th');
       const rows = [];
       for (i += 2; lines[i]?.includes('|'); i++) rows.push(tableRow(lines[i], 'td'));
-      blocks.push(`<div class="readme-table"><table><thead>${header}</thead><tbody>${rows.join('')}</tbody></table></div>`);
+      blocks.push(`<div class="readme-table" role="region" aria-label="README table" tabindex="0"><table><thead>${header}</thead><tbody>${rows.join('')}</tbody></table></div>`);
     } else if (orderedItem.test(line) || unorderedItem.test(line)) {
       const [tag, pattern] = orderedItem.test(line) ? ['ol', orderedItem] : ['ul', unorderedItem];
       const items = [];

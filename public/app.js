@@ -51,6 +51,7 @@ function syncSampleDetail() {
       url.searchParams.delete('book');
       history.replaceState(history.state, '', url);
       setSampleDetailNotice("That sample book wasn't found.");
+      sampleDetailNotice.parentElement.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
     const { sampleFocus, ...state } = history.state ?? {};
     const closedId = detailBookId ?? sampleFocus;

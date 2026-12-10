@@ -77,11 +77,15 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
     assert.match(readme, /<article class="readme"><h1>Cheap Books IE<\/h1>/);
     assert.match(readme, /<a href="https:\/\/affiliate-program\.amazon\.ie\/">Amazon Associates Ireland<\/a>/);
     assert.match(readme, /<td><code>AMAZON_CLIENT_SECRET<\/code><\/td>/);
+    assert.match(readme, /class="readme-table" role="region" aria-label="README table" tabindex="0"/);
+    const css = await (await fetch(`${origin}/style.css`)).text();
+    assert.match(css, /\.readme-table \{[^}]*overflow-x:\s*auto;/);
+    assert.match(css, /\.readme table \{[^}]*min-width:\s*20rem;/);
   });
 
   await t.test('serves tap target minimums and intact cover word wrapping', async () => {
     const css = await (await fetch(`${origin}/style.css`)).text();
-    for (const selector of ['.sample-title', '#exclusions-summary', '#sample-detail button', '#dismiss-sample-notice']) {
+    for (const selector of ['.sample-title', '#exclusions-summary', '#sample-detail button', '#dismiss-sample-notice', '.pagination button']) {
       const rule = css.split(`\n${selector} {`)[1]?.split('}')[0];
       assert.ok(Number(/min-height:\s*(\d+)px/.exec(rule)?.[1]) >= 44, selector);
     }
