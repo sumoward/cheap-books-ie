@@ -1,0 +1,32 @@
+# Cheap Books IE
+
+A small web app for finding Amazon Ireland books priced **strictly under €1**. Browse the shelf, sort by price, or search the loaded results by title, author or publisher.
+
+## Try it
+
+With Node.js 22 or later:
+
+```sh
+npm start
+```
+
+Open [http://localhost:8080](http://localhost:8080). There are no dependencies to install. Without Amazon credentials the app shows an explicitly labelled fictional sample shelf, with no claims about live offers. Run `npm test` for the test suite. Set `PORT` to listen on a different port.
+
+## Live Amazon Ireland listings
+
+Set the following server environment variables and restart. Keep credentials out of version control and do not expose them to the browser.
+
+| Variable | Value |
+| --- | --- |
+| `AMAZON_CLIENT_ID` | Creators API credential ID |
+| `AMAZON_CLIENT_SECRET` | Creators API credential secret |
+| `AMAZON_PARTNER_TAG` | A tracking ID for your Amazon Ireland Associates account |
+| `AMAZON_CREDENTIAL_VERSION` | Optional. Defaults to `3.2` (Europe); set `3.1` or `3.3` if that is the version issued for your credentials |
+
+Amazon requires enrollment and Creators API access for the Irish marketplace. Check the [Amazon.ie Associates operating policies](https://affiliate-program.amazon.ie/help/operating/policies/) before enabling live access on your site.
+
+The app uses the [Amazon Creators API](https://affiliate-program.amazon.com/creatorsapi/docs/en-us/introduction) over OAuth 2.0. Amazon announced PA-API 5.0's deprecation for 15 May 2026 and directs developers to Creators API. [Amazon's Ireland locale documentation](https://affiliate-program.amazon.com/creatorsapi/docs/en-us/locale-reference/ireland) lists the `www.amazon.ie` marketplace, EUR and the `Books` index; it does not list a separate Kindle index. The app includes whatever qualifying formats the Books index returns. It does not scrape Amazon.
+
+[SearchItems](https://affiliate-program.amazon.com/creatorsapi/docs/en-us/api-reference/operations/search-items) requires a search term and caps each search at ten pages of ten results. The app searches eight topics and deduplicates results by ASIN; Amazon does not offer an exhaustive catalogue listing through this operation. Missing publisher metadata and known self-publishing labels are excluded using the centralized list in `amazon.js`. Amazon exposes the manufacturer's imprint for books when available; this check cannot identify every self-published title. Book prices exclude delivery, and the site links to the detail page supplied by Amazon with the affiliate tag intact.
+
+On first access the server fetches a live snapshot and shares it across readers. Manual refreshes are limited to one per hour, with requests spaced at least 1.1 seconds apart. After an upstream error it waits at least five minutes before trying again. Results are held in process memory for less than 24 hours; cover images are loaded from Amazon rather than downloaded into the cache.
