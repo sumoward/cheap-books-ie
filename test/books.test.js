@@ -264,6 +264,18 @@ test('price checks keep €0.00, €0.99 and €0.995 and exclude the €1 thres
   assert.equal(rejection(input), 'Current price not provided');
 });
 
+test('limited in-stock offers count, but preorder and future availability do not', () => {
+  const input = item();
+  input.offersV2.listings = [
+    offer(0.59, 'EUR', { availability: { type: 'IN_STOCK_SCARCE' } }),
+    offer(0.09, 'EUR', { availability: { type: 'PREORDER' } }),
+    offer(0.19, 'EUR', { availability: { type: 'AVAILABLE_DATE' } }),
+  ];
+  assert.equal(toBook(input)?.price, 0.59);
+  input.offersV2.listings.push(offer(0.49));
+  assert.equal(toBook(input)?.price, 0.49);
+});
+
 test('Kindle uses the sale/current price only, not the list or subscription price', () => {
   const input = item();
   input.itemInfo.classifications = { binding: { displayValue: 'Kindle Edition' } };

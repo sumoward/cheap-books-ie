@@ -98,7 +98,7 @@ function publisherExclusion(publisher, manufacturer, brand, hasNamedPublisher) {
 function lowestPrice(listings = []) {
   const prices = listings.filter(offer => !offer.violatesMAP && !offer.type?.includes('SUBSCRIBE') &&
       (!offer.dealDetails?.accessType || offer.dealDetails.accessType === 'ALL') &&
-      offer.availability?.type === 'IN_STOCK')
+      ['IN_STOCK', 'IN_STOCK_SCARCE'].includes(offer.availability?.type))
     .map(offer => offer.price?.money)
     .filter(money => Number.isFinite(money?.amount) && money.amount >= 0);
   const euroPrices = prices.filter(money => money.currency === 'EUR').map(money => money.amount);
