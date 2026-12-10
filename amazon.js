@@ -15,56 +15,96 @@ const RESOURCES = [
 const TOPICS = ['fiction', 'classics', 'mystery', 'romance', 'fantasy', 'history', 'biography', 'poetry'];
 const SELF_PUBLISHING = [
   'independently published', 'independent publishing platform', 'self published',
-  'self publishing', 'createspace', 'kindle direct publishing', 'kdp', 'lulu',
-  'draft2digital', 'smashwords', 'bookbaby', 'ingramspark', 'lightning source',
-  'authorhouse', 'xlibris', 'iuniverse', 'blurb', 'outskirts press', 'kobo writing life',
+  'self publishing', 'privately published', 'createspace', 'kindle direct publishing',
+  'lulu press', 'lulu.com', 'draft2digital', 'smashwords', 'bookbaby', 'ingramspark',
+  'authorhouse', 'xlibris', 'iuniverse', 'outskirts press', 'kobo writing life',
+  'bod books on demand', 'books on demand', 'publishdrive', 'streetlib', 'barnes & noble press',
+  'publication indépendante', 'publicación independiente', 'selbstverlag', 'austin macauley',
+  'friesenpress', 'balboa press', 'archway publishing', 'dorrance', 'trafford publishing',
+  'westbow press', 'page publishing', 'xulon press',
 ];
+const EXACT_SELF_PUBLISHING = ['self', 'the author', 'kdp', 'lulu', 'blurb', 'bod', 'trafford'];
+const AMAZON_IMPRINTS = ['amazon digital services', 'amazon media eu', 'amazon fulfillment'];
+const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
 
 function normalize(value) {
-  return String(value ?? '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return String(value ?? '').normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
-export function isPublisherEligible(publisher, ...otherImprints) {
-  const imprint = normalize(publisher);
-  return Boolean(imprint) && !['unknown', 'not available', 'none', 'n a', 'na'].includes(imprint) &&
-    ![publisher, ...otherImprints].map(normalize).some(value =>
-      SELF_PUBLISHING.some(marker => ` ${value} `.includes(` ${marker} `)));
+function compact(value) {
+  return normalize(value).replaceAll(' ', '');
 }
 
-export function underEuro(listings = []) {
-  const cents = listings.flatMap(offer => {
-    const money = offer.price?.money;
-    const amount = money?.amount;
-    if (money?.currency !== 'EUR' || typeof amount !== 'number' ||
-        !Number.isFinite(amount) || amount < 0 || amount >= 1 ||
-        offer.violatesMAP || offer.type?.includes('SUBSCRIBE') ||
-        (offer.dealDetails?.accessType && offer.dealDetails.accessType !== 'ALL') ||
-        offer.availability?.type !== 'IN_STOCK') return [];
-    const minor = Math.round(amount * 100);
-    return minor < 100 && amount === minor / 100 ? [minor] : [];
-  });
-  return cents.length ? Math.min(...cents) : null;
+const SELF_PUBLISHING_KEYS = SELF_PUBLISHING.map(compact);
+const EXACT_SELF_PUBLISHING_KEYS = new Set(EXACT_SELF_PUBLISHING.map(compact));
+const AMAZON_IMPRINT_KEYS = AMAZON_IMPRINTS.map(compact);
+
+function publisherExclusion(publisher, authors, brand, hasNamedPublisher) {
+  for (const imprint of [publisher, brand]) {
+    const key = compact(imprint);
+    if (EXACT_SELF_PUBLISHING_KEYS.has(key) || SELF_PUBLISHING_KEYS.some(marker => key.startsWith(marker)) ||
+        ((!hasNamedPublisher || imprint === publisher) && AMAZON_IMPRINT_KEYS.some(marker => key.startsWith(marker)))) {
+      return `Self-published: ${imprint}`;
+    }
+  }
+  const words = normalize(publisher);
+  if (!words || ['unknown', 'notavailable', 'none', 'na'].includes(compact(publisher))) {
+    return 'Publisher not provided';
+  }
+  if (authors.some(author => {
+    const name = normalize(author);
+    return name && ` ${words} `.includes(` ${name} `);
+  })) return `Self-published: publisher matches the author (${publisher})`;
+  return '';
 }
 
-export function toBook(item, checkedAt) {
+function lowestPrice(listings = []) {
+  const prices = listings.filter(offer => !offer.violatesMAP && !offer.type?.includes('SUBSCRIBE') &&
+      (!offer.dealDetails?.accessType || offer.dealDetails.accessType === 'ALL') &&
+      offer.availability?.type === 'IN_STOCK')
+    .map(offer => offer.price?.money)
+    .filter(money => Number.isFinite(money?.amount) && money.amount >= 0);
+  const euroPrices = prices.filter(money => money.currency === 'EUR').map(money => money.amount);
+  return {
+    amount: euroPrices.length ? Math.min(...euroPrices) : null,
+    otherCurrency: prices.find(money => money.currency && money.currency !== 'EUR')?.currency,
+  };
+}
+
+export function toBook(item, checkedAt, { sample = false, onExclude } = {}) {
   const info = item.itemInfo;
   const byline = info?.byLineInfo;
-  const manufacturer = byline?.manufacturer?.displayValue;
-  const publisher = byline?.publisher?.displayValue ?? manufacturer;
-  const title = info?.title?.displayValue?.trim();
-  const price = underEuro(item.offersV2?.listings);
-  const url = item.detailPageURL;
-  let parsed;
-  try { parsed = new URL(url); } catch { return null; }
-  if (parsed.origin !== `https://${MARKETPLACE}` || !parsed.searchParams.get('tag') ||
-      !item.asin || !title || price === null ||
-      !isPublisherEligible(publisher, manufacturer, byline?.brand?.displayValue)) return null;
+  const namedPublisher = byline?.publisher?.displayValue?.trim();
+  const publisher = namedPublisher || byline?.manufacturer?.displayValue?.trim() || '';
+  const title = info?.title?.displayValue?.trim() || '';
+  const reject = reason => {
+    onExclude?.({ title, reason });
+    return null;
+  };
+  if (!item.asin || !title) return reject('Book details not provided');
   const authors = (byline?.contributors ?? [])
     .filter(person => person.roleType?.toLowerCase() === 'author' || person.role?.toLowerCase() === 'author')
     .map(person => person.name).filter(Boolean);
+  const publishingReason = publisherExclusion(publisher, authors, byline?.brand?.displayValue, Boolean(namedPublisher));
+  if (publishingReason) return reject(publishingReason);
+
+  const { amount: price, otherCurrency } = lowestPrice(item.offersV2?.listings);
+  if (price === null) return reject(otherCurrency ? `Price is not in EUR (${otherCurrency})` : 'Current price not provided');
+  const cents = Math.round(price * 100);
+  if (price === cents / 100 ? cents >= 100 : price >= 1) return reject(`${euro.format(price)} is not under €1`);
+
+  const url = item.detailPageURL;
+  if (!sample) {
+    let parsed;
+    try { parsed = new URL(url); } catch { return reject('Amazon Ireland product link not provided'); }
+    if (parsed.origin !== `https://${MARKETPLACE}` || !parsed.searchParams.get('tag')) {
+      return reject('Amazon Ireland product link not provided');
+    }
+  }
   const image = item.images?.primary?.medium?.url;
   return {
-    id: item.asin, title, author: authors.join(', '), publisher: publisher.trim(),
+    id: item.asin, title, author: authors.join(', '), publisher,
     format: info?.classifications?.binding?.displayValue ?? '', price, url, checkedAt,
     image: /^https:\/\//i.test(image ?? '') ? image : '',
   };

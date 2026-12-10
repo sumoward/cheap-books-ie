@@ -4,12 +4,19 @@ const books = el('books');
 const search = el('search');
 const sort = el('sort');
 const refresh = el('refresh');
-const priceFormat = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+const results = el('results');
+const announcements = el('announcements');
+const previous = el('previous');
+const next = el('next');
+const PAGE_SIZE = 24;
+const priceFormat = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 20 });
 const timeFormat = new Intl.DateTimeFormat('en-IE', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Dublin',
 });
 let catalog;
 let timer;
+let announcementTimer;
+let page = 1;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -20,11 +27,24 @@ function element(tag, className, text) {
 
 function renderBook(book, sample) {
   const card = element('li', 'book');
-  const cover = element('div', 'cover');
+  const cover = element(sample ? 'a' : 'div', 'cover');
+  const title = element('h3', '', sample ? '' : book.title);
   if (sample) {
-    cover.classList.add('demo-cover', book.theme);
+    const url = new URL('https://www.amazon.ie/s');
+    url.searchParams.set('i', 'stripbooks');
+    url.searchParams.set('k', book.title);
+    const link = element('a', '', book.title);
+    for (const anchor of [link, cover]) {
+      anchor.href = url.href;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener';
+    }
+    link.setAttribute('aria-label', `${book.title} (sample title; search Amazon.ie in a new tab)`);
+    cover.tabIndex = -1;
+    cover.classList.add('demo-cover', book.id);
     cover.append(element('span', '', book.title));
     cover.setAttribute('aria-hidden', 'true');
+    title.append(link);
   } else if (book.image) {
     const image = new Image();
     image.alt = '';
@@ -33,12 +53,15 @@ function renderBook(book, sample) {
     cover.append(image);
   }
   const about = element('div', 'about');
-  about.append(element('h3', '', book.title));
+  about.append(title);
   if (book.author) about.append(element('p', '', book.author));
   about.append(element('p', 'publisher', book.publisher));
   if (book.format) about.append(element('p', 'format', book.format));
   const offer = element('div', 'offer');
-  offer.append(element('span', 'price', priceFormat.format(book.price / 100)));
+  offer.append(element('span', 'price', book.price === 0 ? 'Free' : priceFormat.format(book.price)));
+  if (sample && book.listPrice !== undefined) {
+    offer.append(element('p', 'list-price', `List: ${priceFormat.format(book.listPrice)}`));
+  }
   if (!sample) {
     const stamp = element('time', '', `As of ${timeFormat.format(new Date(book.checkedAt))} (Ireland)`);
     stamp.dateTime = book.checkedAt;
@@ -53,18 +76,11 @@ function renderBook(book, sample) {
   return card;
 }
 
-function render() {
-  if (!catalog) return;
+function renderCatalogStatus() {
   const sample = catalog.mode === 'sample';
-  const query = search.value.trim().toLocaleLowerCase('en-IE');
-  const matches = catalog.books.filter(book =>
-    (sample || Date.now() - Date.parse(book.checkedAt) < 86_400_000) &&
-    [book.title, book.author, book.publisher].some(value => value.toLocaleLowerCase('en-IE').includes(query)));
-  const direction = sort.value === 'asc' ? 1 : -1;
-  matches.sort((a, b) => direction * (a.price - b.price) || a.title.localeCompare(b.title, 'en-IE'));
   if (sample) {
     const label = element('strong', '', 'Sample mode. ');
-    notice.replaceChildren(label, 'These books and prices are fictional. Live listings need Amazon Creators API keys.');
+    notice.replaceChildren(label, 'These books and prices are fictional. Sample titles open Amazon.ie searches, not live offers. Live listings need Amazon Creators API keys.');
   } else {
     notice.textContent = {
       loading: 'Checking Amazon Ireland for books under €1…',
@@ -79,11 +95,44 @@ function render() {
     catalog.refreshIn > 0 ? `Refresh in ${Math.ceil(catalog.refreshIn / 60_000)} min` : 'Refresh Amazon listings';
   el('pricing').hidden = sample;
   el('disclosure').hidden = sample;
-  el('results').textContent = matches.length ? `${matches.length} ${sample ? 'sample ' : ''}${matches.length === 1 ? 'book' : 'books'}` :
+  el('exclusions').hidden = !sample;
+  if (sample) {
+    el('exclusions-summary').textContent = `Show excluded (${catalog.excluded.length})`;
+    el('excluded-books').replaceChildren(...catalog.excluded.map(({ title, reason }) =>
+      element('li', '', `${title} — ${reason}`)));
+  }
+}
+
+function updateResults(message) {
+  if (results.textContent === message) return;
+  results.textContent = message;
+  clearTimeout(announcementTimer);
+  if (announcements.textContent !== message) {
+    announcementTimer = setTimeout(() => { announcements.textContent = message; }, 300);
+  }
+}
+
+function render() {
+  if (!catalog) return;
+  const sample = catalog.mode === 'sample';
+  const query = search.value.trim().toLocaleLowerCase('en-IE');
+  const matches = catalog.books.filter(book =>
+    (sample || Date.now() - Date.parse(book.checkedAt) < 86_400_000) &&
+    [book.title, book.author, book.publisher, book.format].some(value => value.toLocaleLowerCase('en-IE').includes(query)));
+  const direction = sort.value === 'asc' ? 1 : -1;
+  matches.sort((a, b) => direction * (a.price - b.price) || a.title.localeCompare(b.title, 'en-IE'));
+  updateResults(matches.length ? `${matches.length} ${sample ? 'sample ' : ''}${matches.length === 1 ? 'book' : 'books'}` :
     catalog.status === 'loading' ? 'Looking for books…' :
     catalog.status === 'error' && !catalog.hasSnapshot ? 'No listings available' :
-    query ? 'No books match your search.' : 'No qualifying books found in this search.';
-  books.replaceChildren(...matches.map(book => renderBook(book, sample)));
+    query ? 'No books match your search.' : 'No qualifying books found in this search.');
+  const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+  page = Math.min(page, pageCount);
+  const start = (page - 1) * PAGE_SIZE;
+  books.replaceChildren(...matches.slice(start, start + PAGE_SIZE).map(book => renderBook(book, sample)));
+  el('pagination').hidden = pageCount === 1;
+  previous.disabled = page === 1;
+  next.disabled = page === pageCount;
+  el('current-page').textContent = `Page ${page} of ${pageCount}`;
 }
 
 async function load(path = '/api/books', method = 'GET') {
@@ -92,22 +141,48 @@ async function load(path = '/api/books', method = 'GET') {
     const response = await fetch(path, { method, cache: 'no-store' });
     if (!response.ok) throw new Error();
     catalog = await response.json();
+    renderCatalogStatus();
     render();
     if (catalog.mode === 'live') timer = setTimeout(load, catalog.status === 'loading' ? 2000 : 60_000);
   } catch {
     catalog = undefined;
     books.replaceChildren();
-    el('results').textContent = '';
+    el('exclusions').hidden = true;
+    el('pagination').hidden = true;
+    updateResults('The bookshelf could not be loaded. Retrying shortly…');
     notice.textContent = 'The bookshelf could not be loaded. Retrying shortly…';
     refresh.hidden = true;
     timer = setTimeout(load, 5000);
   }
 }
 
-search.addEventListener('input', render);
-sort.addEventListener('change', render);
+function restoreFilters() {
+  const filters = new URLSearchParams(window.location.search);
+  search.value = filters.get('q') ?? '';
+  sort.value = filters.get('sort') === 'desc' ? 'desc' : 'asc';
+  page = 1;
+  render();
+}
+
+function changeFilters() {
+  const url = new URL(window.location.href);
+  if (search.value.trim()) url.searchParams.set('q', search.value.trim());
+  else url.searchParams.delete('q');
+  if (sort.value === 'desc') url.searchParams.set('sort', 'desc');
+  else url.searchParams.delete('sort');
+  if (window.location.href !== url.href) history.replaceState(null, '', url);
+  page = 1;
+  render();
+}
+
+search.addEventListener('input', changeFilters);
+sort.addEventListener('change', changeFilters);
+window.addEventListener('popstate', restoreFilters);
+previous.addEventListener('click', () => { page--; render(); });
+next.addEventListener('click', () => { page++; render(); });
 refresh.addEventListener('click', () => {
   refresh.disabled = true;
   load('/api/refresh', 'POST');
 });
+restoreFilters();
 load();

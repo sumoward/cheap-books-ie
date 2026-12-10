@@ -43,7 +43,7 @@
       </div>
     </section>
 
-    <p id="notice" class="notice" role="status">Loading the bookshelf…</p>
+    <p id="notice" class="notice">Loading the bookshelf…</p>
     <noscript><p>Turn on JavaScript to browse the bookshelf.</p></noscript>
 
     <section class="shelf" aria-labelledby="shelf-title">
@@ -52,19 +52,30 @@
         <button id="refresh" type="button" hidden>Refresh Amazon listings</button>
       </div>
       <div class="controls">
-        <label class="search"><span class="sr-only">Search books</span>
+        <label class="search"><span class="sr-only">Search by title, author, publisher or format</span>
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="1.8"/><path d="m15 15 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <input id="search" type="search" placeholder="Search title, author or publisher">
+          <input id="search" type="search" placeholder="Search books">
         </label>
-        <label class="sort"><span>Sort by</span>
+        <label class="sort"><span class="sr-only">Sort by</span>
           <select id="sort">
             <option value="asc">Lowest price</option>
             <option value="desc">Highest price</option>
           </select>
         </label>
       </div>
-      <p id="results" class="count" aria-live="polite"></p>
+      <p id="results" class="count"></p>
+      <p id="announcements" class="sr-only" role="status"></p>
+      <details id="exclusions" hidden>
+        <summary id="exclusions-summary">Show excluded</summary>
+        <p>These fictional listings did not qualify for the sample bookshelf.</p>
+        <ul id="excluded-books"></ul>
+      </details>
       <ul id="books" class="books"></ul>
+      <nav id="pagination" class="pagination" aria-label="Bookshelf pages" hidden>
+        <button id="previous" type="button">Previous</button>
+        <span id="current-page"></span>
+        <button id="next" type="button">Next</button>
+      </nav>
       <details id="pricing" hidden>
         <summary>About prices, delivery and coverage</summary>
         <p>Product prices and availability are accurate as of the date/time indicated and are subject to change. Any price and availability information displayed on Amazon.ie at the time of purchase will apply to the purchase of this product.</p>

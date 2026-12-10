@@ -1,14 +1,60 @@
+import { toBook } from './amazon.js';
+
 const HOUR = 60 * 60 * 1000;
 const COOLDOWN = 5 * 60 * 1000;
 
-const SAMPLE_BOOKS = [
-  { title: 'The Quiet Atlas', author: 'Nora Kelleher', publisher: 'Alder House Press', format: 'Paperback', price: 49, theme: 'atlas' },
-  { title: 'A Light Beyond the Harbour', author: 'Maeve Quinlan', publisher: 'North Quay Books', format: 'Paperback', price: 65, theme: 'harbour' },
-  { title: 'Letters from the Orchard', author: 'Daniel Rowan', publisher: 'Alder House Press', format: 'Paperback', price: 79, theme: 'orchard' },
-  { title: 'The Last Train to Galway', author: 'Niamh Walsh', publisher: 'Lantern Lane Editions', format: 'Paperback', price: 85, theme: 'train' },
-  { title: 'Notes on a Small Island', author: 'Fintan Keane', publisher: 'North Quay Books', format: 'Hardback', price: 95, theme: 'island' },
-  { title: 'Winter on the Liffey', author: 'Eileen Nolan', publisher: 'Lantern Lane Editions', format: 'Paperback', price: 99, theme: 'winter' },
+function sampleItem(asin, title, name, publisher, amount, {
+  currency = 'EUR', format = 'Paperback', listPrice,
+} = {}) {
+  return {
+    asin, itemInfo: {
+      title: { displayValue: title },
+      byLineInfo: { publisher: { displayValue: publisher }, contributors: [{ name, roleType: 'author' }] },
+      classifications: { binding: { displayValue: format } },
+    },
+    offersV2: { listings: [{
+      price: {
+        money: { amount, currency },
+        savingBasis: listPrice === undefined ? undefined : { money: { amount: listPrice, currency } },
+      },
+      availability: { type: 'IN_STOCK' },
+    }] },
+  };
+}
+
+const SAMPLE_ITEMS = [
+  sampleItem('atlas', 'The Quiet Atlas', 'Nora Kelleher', 'Alder House Press', 0.49, { listPrice: 4.99 }),
+  sampleItem('harbour', 'A Light Beyond the Harbour', 'Maeve Quinlan', 'North Quay Books', 0.65),
+  sampleItem('orchard', 'Letters from the Orchard', 'Daniel Rowan', 'Alder House Press', 0.79),
+  sampleItem('train', 'The Last Train to Galway', 'Niamh Walsh', 'Lantern Lane Editions', 0.85),
+  sampleItem('island', 'Notes on a Small Island', 'Fintan Keane', 'North Quay Books', 0.95, { format: 'Hardback' }),
+  sampleItem('winter', 'Winter on the Liffey', 'Eileen Nolan', 'Lantern Lane Editions', 0.99),
+  sampleItem('bridge', 'Over the Old Bridge', 'Máire Doyle', 'North Quay Books', 0, { format: 'Kindle Edition' }),
+  sampleItem('stone', 'The Stone Garden', 'Iona Daire', 'Alder House Press', 0.995),
+  sampleItem('map', 'A Map of the Clouds', 'Cormac Renn', 'Alder House Press', 1),
+  sampleItem('lake', 'The House on the Lake', 'Shane Hayes', 'North Quay Books', 1.01),
+  sampleItem('shore', 'From the Quiet Shore', 'Cora Nally', 'North Quay Books', 0.65, { currency: 'GBP' }),
+  sampleItem('stars', 'When the Stars Return', 'Alan Grady', 'Alder House Press', 0.55, { currency: 'USD' }),
+  sampleItem('rain', 'November Rain', 'Orla Curtin', 'Lantern Lane Editions', undefined, { listPrice: 0.75 }),
+  sampleItem('tram', 'The Tram at Midnight', 'Edie Roe', 'Independently published', 0.49),
+  sampleItem('door', 'The Red Door', 'Seamus Byrne', 'Seamus Byrne Press', 0.69),
+  sampleItem('drift', 'The Driftwood Letter', 'Orla Flynn', 'Amazon Digital Services LLC', 0.29, { format: 'Kindle Edition' }),
+  sampleItem('hedge', 'Beyond the Hawthorn', 'Molly Ryan', 'K.D.P.', 0.39),
+  sampleItem('wind', 'The Wind at Your Back', 'Keira Malone', '', 0.59),
 ];
+
+function sampleCatalog() {
+  const books = [];
+  const excluded = [];
+  for (const item of SAMPLE_ITEMS) {
+    const book = toBook(item, undefined, { sample: true, onExclude: entry => excluded.push(entry) });
+    if (book) {
+      const listPrice = item.offersV2.listings[0].price.savingBasis?.money.amount;
+      books.push({ ...book, listPrice });
+    }
+  }
+  return { mode: 'sample', status: 'ready', books, excluded };
+}
 
 export function createCatalog(search, { now = Date.now, report = console.error } = {}) {
   let saved;
@@ -30,7 +76,7 @@ export function createCatalog(search, { now = Date.now, report = console.error }
   }
 
   return function catalog(manual = false) {
-    if (!search) return { mode: 'sample', status: 'ready', books: SAMPLE_BOOKS };
+    if (!search) return sampleCatalog();
     if (saved && now() - saved.started >= 24 * HOUR) saved = undefined;
     if (!pending && (!saved || manual) && now() >= nextRefresh) refresh();
     return {

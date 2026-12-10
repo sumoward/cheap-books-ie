@@ -36,17 +36,17 @@ button, input, select { font: inherit; color: inherit; }
 button, select { cursor: pointer; }
 button { border: 1px solid var(--line); border-radius: 8px; background: var(--white); padding: 8px 12px; font-size: .83rem; }
 button:disabled { cursor: default; opacity: .65; }
-.search, .sort { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); min-height: 46px; padding: 0 13px; }
+.search { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); min-height: 46px; padding: 0 13px; }
 .search { flex: 1; min-width: 0; color: var(--muted); }
 .search svg { flex: none; }
 .search input { min-width: 0; width: 100%; background: none; border: 0; min-height: 44px; outline: none; font-size: .9rem; }
 .search:focus-within, :focus-visible { outline: 2px solid #52774f; outline-offset: 2px; }
-.sort span { color: var(--muted); font-size: .8rem; }
-.sort select { border: 0; background: transparent; font-size: .87rem; font-weight: 650; }
+.sort select { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); padding: 0 13px; font-size: .87rem; font-weight: 650; }
 .count { color: var(--muted); font-size: .85rem; margin: 15px 0 11px; }
 .books { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .book { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: start; gap: 14px; background: var(--white); border: 1px solid var(--line); border-radius: 13px; padding: 14px; min-height: 125px; }
 .book h3 { margin: 4px 0 6px; font-size: 1.15rem; line-height: 1.13; overflow-wrap: anywhere; }
+.book h3 a { color: inherit; text-underline-offset: 3px; }
 .book p { margin: 3px 0; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
 .book .publisher, .book .format { font-size: .73rem; }
 .book .format { margin-top: 7px; }
@@ -63,10 +63,14 @@ button:disabled { cursor: default; opacity: .65; }
 .offer { display: grid; justify-items: end; gap: 5px; text-align: right; }
 .price { font-weight: 800; background: #e9f0e4; border-radius: 6px; padding: 4px 8px; font-size: .93rem; white-space: nowrap; }
 .offer time { color: var(--muted); font-size: .68rem; max-width: 13ch; }
+.offer .list-price { margin: 0; font-size: .7rem; }
 .offer a, .footer a { color: #265d45; text-underline-offset: 3px; }
 .offer a { font-size: .76rem; }
 details { margin: 19px 0 0; font-size: .8rem; color: var(--muted); line-height: 1.55; }
 summary { cursor: pointer; }
+#exclusions { margin: 0 0 12px; }
+#excluded-books { padding-left: 20px; }
+.pagination { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 16px; font-size: .86rem; }
 .footer { border-top: 1px solid var(--line); margin-top: 30px; padding-block: 18px 26px; color: var(--muted); font-size: .8rem; }
 .footer a { margin-left: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
