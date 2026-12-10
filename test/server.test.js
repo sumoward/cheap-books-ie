@@ -51,4 +51,13 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
     const page = await fetch(`${origin}/?page=2&excluded=1`, { redirect: 'manual' });
     assert.equal(page.status, 200);
   });
+
+  await t.test('serves tap target minimums and intact cover word wrapping', async () => {
+    const css = await (await fetch(`${origin}/style.css`)).text();
+    for (const selector of ['.sample-title', '#exclusions-summary', '#sample-detail button']) {
+      const rule = css.split(`\n${selector} {`)[1]?.split('}')[0];
+      assert.ok(Number(/min-height:\s*(\d+)px/.exec(rule)?.[1]) >= 44, selector);
+    }
+    assert.match(css, /\.demo-cover span \{[^}]*overflow-wrap:\s*normal;[^}]*hyphens:\s*none;/);
+  });
 });
