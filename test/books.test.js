@@ -208,7 +208,7 @@ test('Creators API uses the EU OAuth endpoint, paginates and deduplicates', asyn
 
 test('the demo shelf filters sample offers using the shared rules and exposes the exclusion reasons', () => {
   const { books, excluded } = createCatalog(null)();
-  assert.equal(books.length, 8);
+  assert.ok(books.length >= 30);
   assert.ok(books.every(book => book.price < 1));
   assert.equal(books.find(book => book.format === 'Kindle Edition').price, 0);
   assert.equal(books.find(book => book.id === 'stone').price, 0.995);
@@ -219,7 +219,9 @@ test('the demo shelf filters sample offers using the shared rules and exposes th
     'Price is not in EUR (USD)', 'Current price not provided', 'Self-published: Independently published',
     'Self-published: publisher matches the author (Seamus Byrne Press)',
     'Self-published: Amazon Digital Services LLC', 'Self-published: K.D.P.', 'Publisher not provided',
+    'Current price not provided',
   ]);
+  assert.equal(excluded.find(book => book.title === 'The Pinewood Path')?.reason, 'Current price not provided');
 });
 
 test('catalogue shares refreshes, enforces cooldown and hides expired content after an error', async () => {

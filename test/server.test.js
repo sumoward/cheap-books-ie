@@ -15,7 +15,14 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
   const origin = `http://127.0.0.1:${port}`;
   const home = await fetch(`${origin}/?sort=desc&q=harbour`);
   assert.equal(home.status, 200);
-  assert.match(await home.text(), /id="live-setup"/);
+  const shelf = await home.text();
+  assert.match(shelf, /id="live-setup"/);
+  assert.match(shelf, /<dialog id="sample-detail" aria-labelledby="sample-detail-title"/);
+  assert.match(shelf, /This is a fictional sample, not an Amazon\.ie offer\./);
+  assert.match(shelf, /placeholder="Title, author, publisher"[^>]*maxlength="200"/);
+  for (const variable of ['AMAZON_CLIENT_ID', 'AMAZON_CLIENT_SECRET', 'AMAZON_PARTNER_TAG', 'AMAZON_CREDENTIAL_VERSION']) {
+    assert.ok(shelf.includes(`<code>${variable}</code>`));
+  }
   const books = await fetch(`${origin}/api/books`);
   assert.equal(books.status, 200);
   assert.equal((await books.json()).mode, 'sample');
@@ -33,4 +40,13 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
     assert.match(missing.headers.get('content-type'), /^application\/json/);
     assert.deepEqual(await missing.json(), { error: 'Not found' });
   }
+
+  await t.test('normalizes overlong saved searches and ignores unsupported page parameters', async () => {
+    const oversized = await fetch(`${origin}/?q=${'z'.repeat(5000)}&sort=desc&page=9999999999999999`, { redirect: 'manual' });
+    assert.equal(oversized.status, 302);
+    assert.equal(oversized.headers.get('location'), `/?q=${'z'.repeat(200)}&sort=desc`);
+    assert.equal((await fetch(origin + oversized.headers.get('location'))).status, 200);
+    const invalidPage = await fetch(`${origin}/?page=abc`, { redirect: 'manual' });
+    assert.equal(invalidPage.headers.get('location'), '/');
+  });
 });

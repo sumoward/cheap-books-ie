@@ -9,8 +9,9 @@ const announcements = el('announcements');
 const clearSearch = el('clear-search');
 const previous = el('previous');
 const next = el('next');
+const sampleDetail = el('sample-detail');
 const PAGE_SIZE = 24;
-const priceFormat = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 20 });
+const priceFormat = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', roundingMode: 'floor' });
 const timeFormat = new Intl.DateTimeFormat('en-IE', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Dublin',
 });
@@ -26,26 +27,33 @@ function element(tag, className, text) {
   return node;
 }
 
+function formatPrice(price) {
+  return price === 0 ? 'Free' : priceFormat.format(price);
+}
+
+function openSampleDetail(book) {
+  el('sample-detail-title').textContent = book.title;
+  el('sample-detail-publisher').textContent = `Publisher: ${book.publisher}`;
+  el('sample-detail-price').textContent = `Sample price: ${formatPrice(book.price)}`;
+  sampleDetail.showModal();
+}
+
 function renderBook(book, sample) {
   const card = element('li', 'book');
-  const cover = element(sample ? 'a' : 'div', 'cover');
+  const cover = element(sample ? 'button' : 'div', 'cover');
   const title = element('h3', '', sample ? '' : book.title);
   if (sample) {
-    const url = new URL('https://www.amazon.ie/s');
-    url.searchParams.set('i', 'stripbooks');
-    url.searchParams.set('k', book.title);
-    const link = element('a', '', book.title);
-    for (const anchor of [link, cover]) {
-      anchor.href = url.href;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener';
+    const button = element('button', 'sample-title', book.title);
+    for (const trigger of [button, cover]) {
+      trigger.type = 'button';
+      trigger.setAttribute('aria-haspopup', 'dialog');
+      trigger.addEventListener('click', () => openSampleDetail(book));
     }
-    link.setAttribute('aria-label', `${book.title} (sample title; search Amazon.ie in a new tab)`);
     cover.tabIndex = -1;
+    cover.setAttribute('aria-label', `View sample cover details for ${book.title}`);
     cover.classList.add('demo-cover', book.id);
     cover.append(element('span', '', book.title));
-    cover.setAttribute('aria-hidden', 'true');
-    title.append(link);
+    title.append(button);
   } else if (book.image) {
     const image = new Image();
     image.alt = '';
@@ -59,7 +67,7 @@ function renderBook(book, sample) {
   about.append(element('p', 'publisher', book.publisher));
   if (book.format) about.append(element('p', 'format', book.format));
   const offer = element('div', 'offer');
-  offer.append(element('span', 'price', book.price === 0 ? 'Free' : priceFormat.format(book.price)));
+  offer.append(element('span', 'price', formatPrice(book.price)));
   if (sample && book.listPrice !== undefined) {
     offer.append(element('p', 'list-price', `List: ${priceFormat.format(book.listPrice)}`));
   }
@@ -83,7 +91,7 @@ function renderCatalogStatus() {
     const label = element('strong', '', 'Sample mode. ');
     const setup = element('a', '', 'How to get live listings');
     setup.href = '#live-setup';
-    notice.replaceChildren(label, 'These books and prices are fictional. Sample titles open Amazon.ie searches, not live offers. ', setup);
+    notice.replaceChildren(label, 'These books and prices are fictional. Open a sample title or cover to see its details here. ', setup);
   } else {
     notice.textContent = {
       loading: 'Checking Amazon Ireland for books under €1…',
@@ -164,15 +172,15 @@ async function load(path = '/api/books', method = 'GET') {
 function restoreFilters() {
   const filters = new URLSearchParams(window.location.search);
   search.value = filters.get('q') ?? '';
-  clearSearch.hidden = !search.value;
   sort.value = filters.get('sort') === 'desc' ? 'desc' : 'asc';
-  page = 1;
-  render();
+  changeFilters();
 }
 
 function changeFilters() {
+  search.value = search.value.slice(0, search.maxLength).toWellFormed();
   clearSearch.hidden = !search.value;
   const url = new URL(window.location.href);
+  url.searchParams.delete('page');
   if (search.value.trim()) url.searchParams.set('q', search.value.trim());
   else url.searchParams.delete('q');
   if (sort.value === 'desc') url.searchParams.set('sort', 'desc');

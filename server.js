@@ -26,6 +26,16 @@ const server = createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ error: 'Not found' }));
   }
+  if (req.method === 'GET' && route === '/' && req.url.startsWith('/?')) {
+    const params = new URLSearchParams(req.url.slice(2));
+    const query = params.get('q');
+    if (query?.length > 200 || params.has('page')) {
+      if (query?.length > 200) params.set('q', query.slice(0, 200).toWellFormed());
+      params.delete('page');
+      res.writeHead(302, { Location: params.size ? `/?${params}` : '/' });
+      return res.end();
+    }
+  }
   const entry = req.method === 'GET' && files.get(route);
   const [file, contentType] = entry || ['404.html', 'text/html; charset=utf-8'];
   try {
