@@ -73,7 +73,8 @@ function syncSampleDetail() {
   }
   setSampleDetailNotice();
   detailBookId = id;
-  el('sample-detail-title').textContent = book.title;
+  const title = el('sample-detail-title');
+  title.textContent = book.title;
   const author = el('sample-detail-author');
   author.hidden = !book.author;
   author.textContent = `Author: ${book.author}`;
@@ -85,7 +86,11 @@ function syncSampleDetail() {
   const listPrice = el('sample-detail-list-price');
   listPrice.hidden = book.listPrice === undefined;
   listPrice.textContent = listPrice.hidden ? '' : `List price: ${priceFormat.format(book.listPrice)}`;
-  if (!sampleDetail.open) sampleDetail.showModal();
+  if (!sampleDetail.open) {
+    sampleDetail.showModal();
+    title.focus({ preventScroll: true });
+    sampleDetail.scrollTop = 0;
+  }
 }
 
 function openSampleDetail(id) {

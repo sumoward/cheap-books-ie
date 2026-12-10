@@ -21,6 +21,7 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
   assert.match(shelf, /id="sample-detail-status"[^>]*role="status"/);
   assert.match(shelf, /id="dismiss-sample-notice" type="button" aria-label="Dismiss sample book notice" hidden/);
   assert.match(shelf, /<dialog id="sample-detail" aria-labelledby="sample-detail-title"/);
+  assert.match(shelf, /<h2 id="sample-detail-title" tabindex="-1" autofocus><\/h2>/);
   assert.match(shelf, /This is a fictional sample, not an Amazon\.ie offer\./);
   for (const field of ['author', 'format', 'list-price']) assert.ok(shelf.includes(`id="sample-detail-${field}"`));
   assert.match(shelf, /placeholder="Title, author, publisher"[^>]*maxlength="200"/);
