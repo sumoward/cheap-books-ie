@@ -372,7 +372,10 @@ test('a self-publishing marker blocks every copy of the same ASIN across topics'
   const marked = (asin, partial = false) => {
     const input = item(asin);
     input.itemInfo.byLineInfo.brand = { displayValue: 'KDP' };
-    if (partial) delete input.itemInfo.title;
+    if (partial) {
+      delete input.itemInfo.title;
+      input.itemInfo.byLineInfo.manufacturer = { displayValue: 'Amazon Digital Services LLC' };
+    }
     return input;
   };
   const search = makeAmazonSearch({ version: '3.2' }, {
@@ -391,6 +394,40 @@ test('a self-publishing marker blocks every copy of the same ASIN across topics'
   const { books, excluded } = await search();
   assert.deepEqual(books.map(book => book.id), ['UNMARKED']);
   assert.deepEqual(excluded, []);
+});
+
+test('partial bylines cannot block an eligible copy of the same ASIN in either order', async () => {
+  const amazonManufacturer = { displayValue: 'Amazon Digital Services LLC' };
+  const partial = item('PARTIAL');
+  partial.itemInfo.byLineInfo.manufacturer = amazonManufacturer;
+  const missing = item('MISSING');
+  delete missing.itemInfo.byLineInfo.manufacturer;
+  const complete = [partial, missing].map(({ asin }) => {
+    const input = item(asin);
+    input.itemInfo.byLineInfo.manufacturer = amazonManufacturer;
+    input.itemInfo.byLineInfo.publisher = { displayValue: 'Penguin Classics' };
+    return input;
+  });
+  assert.equal(rejection(partial), 'Self-published: Amazon Digital Services LLC');
+  assert.equal(rejection(missing), 'Publisher not provided');
+  for (const topics of [['partial', 'complete'], ['complete', 'partial']]) {
+    const search = makeAmazonSearch({ version: '3.2' }, {
+      topics,
+      pace: async () => {},
+      fetcher: async (url, init) => {
+        if (url.startsWith('https://api.amazon.co.uk/')) {
+          return Response.json({ access_token: 'mock', expires_in: 3600 });
+        }
+        const { keywords } = JSON.parse(init.body);
+        return Response.json({ searchResult: { items: keywords === 'partial' ? [partial, missing] : complete } });
+      },
+    });
+    const { books, excluded } = await search();
+    assert.deepEqual(books.map(({ id, publisher }) => [id, publisher]), [
+      ['PARTIAL', 'Penguin Classics'], ['MISSING', 'Penguin Classics'],
+    ]);
+    assert.deepEqual(excluded, []);
+  }
 });
 
 test('the demo shelf filters sample offers using the shared rules and exposes the exclusion reasons', () => {

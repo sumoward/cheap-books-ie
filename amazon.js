@@ -79,20 +79,23 @@ function matchesAuthor(imprint, authors) {
 }
 
 function publisherExclusion(publisher, manufacturer, brand, hasNamedPublisher) {
+  let fallback;
   for (const imprint of [publisher, manufacturer, brand]) {
     const words = normalize(imprint);
     const key = words.replaceAll(' ', '');
+    const amazonImprint = AMAZON_IMPRINT_KEYS.some(marker => key.includes(marker));
     if (EXACT_SELF_PUBLISHING_KEYS.has(key) || SELF_PUBLISHING_WORDS.test(words) ||
         SELF_PUBLISHING_KEYS.some(marker => key.includes(marker)) ||
-        ((!hasNamedPublisher || imprint === publisher) && AMAZON_IMPRINT_KEYS.some(marker => key.includes(marker)))) {
-      return `${SELF_PUBLISHED}${imprint}`;
+        (hasNamedPublisher && imprint === publisher && amazonImprint)) {
+      return { reason: `${SELF_PUBLISHED}${imprint}`, blocksDuplicates: true };
     }
+    if (!hasNamedPublisher && amazonImprint) fallback ??= `${SELF_PUBLISHED}${imprint}`;
   }
+  if (fallback) return { reason: fallback };
   const words = normalize(publisher);
   if (!words || ['unknown', 'notavailable', 'none', 'na'].includes(compact(publisher))) {
-    return 'Publisher not provided';
+    return { reason: 'Publisher not provided' };
   }
-  return '';
 }
 
 function lowestPrice(listings = []) {
@@ -122,13 +125,13 @@ export function toBook(item, checkedAt, { sample = false, onExclude } = {}) {
   const details = {
     title, author: authors.join(', '), publisher, format: info?.classifications?.binding?.displayValue ?? '',
   };
-  const reject = reason => {
-    onExclude?.({ ...details, reason });
+  const reject = (reason, blocksDuplicates = false) => {
+    onExclude?.({ ...details, reason }, blocksDuplicates);
     return null;
   };
-  const publishingReason = publisherExclusion(publisher, manufacturer, brand, Boolean(namedPublisher));
-  if (!item.asin || (!title && !publishingReason.startsWith(SELF_PUBLISHED))) return reject('Book details not provided');
-  if (publishingReason) return reject(publishingReason);
+  const publishingExclusion = publisherExclusion(publisher, manufacturer, brand, Boolean(namedPublisher));
+  if (!item.asin || (!title && !publishingExclusion?.reason.startsWith(SELF_PUBLISHED))) return reject('Book details not provided');
+  if (publishingExclusion) return reject(publishingExclusion.reason, publishingExclusion.blocksDuplicates);
 
   const { amount: price, otherCurrency } = lowestPrice(item.offersV2?.listings);
   if (price === null) return reject(otherCurrency ? `Price is not in EUR (${otherCurrency})` : 'Current price not provided');
@@ -213,8 +216,8 @@ export function makeAmazonSearch(config, { fetcher = fetch, pace = wait, topics 
         const checkedAt = new Date().toISOString();
         for (const item of result.items) {
           if (selfPublished.has(item.asin)) continue;
-          const book = toBook(item, checkedAt, { onExclude: entry => {
-            if (entry.reason.startsWith(SELF_PUBLISHED)) {
+          const book = toBook(item, checkedAt, { onExclude: (entry, blocksDuplicates) => {
+            if (blocksDuplicates) {
               selfPublished.add(item.asin);
               books.delete(item.asin);
               excluded.delete(item.asin);
