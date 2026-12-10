@@ -67,7 +67,12 @@ function matchesAuthor(imprint, authors) {
     const parts = /^([^,]+),([^,]+)$/.exec(author);
     const names = [publisherName(author)];
     if (parts) names.push(publisherName(`${parts[2]} ${parts[1]}`));
-    return names.some(candidate => /\p{L}.*\p{L}/u.test(candidate) && key.includes(candidate.replaceAll(' ', '')));
+    return names.some(candidate => {
+      if (!/\p{L}.*\p{L}/u.test(candidate)) return false;
+      if (` ${name} `.includes(` ${candidate} `)) return true;
+      const fullNameTokens = candidate.split(' ').filter(token => /\p{L}.*\p{L}/u.test(token));
+      return fullNameTokens.length >= 2 && key.includes(candidate.replaceAll(' ', ''));
+    });
   });
 }
 

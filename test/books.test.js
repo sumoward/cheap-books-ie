@@ -160,6 +160,27 @@ test('finds an embedded full author name in publisher or brand metadata', () => 
   assert.equal(toBook(input)?.publisher, 'Starlight Imprint');
 });
 
+test('mononyms and initials match whole imprint tokens, not parts of unrelated names', () => {
+  const input = item();
+  const byline = input.itemInfo.byLineInfo;
+  for (const [author, imprint] of [
+    ['Cher', 'Tarcher'], ['Ovid', 'Providence Press'], ['Sting', 'Hastings House'],
+    ['Ray', 'Graywolf Press'], ['Art', 'Quartet Books'], ['Al', 'Alder House Press'],
+    ['A. E.', 'Daedalus Books'], ['A. N.', 'Random House'],
+  ]) {
+    byline.contributors = [{ roleType: 'author', name: author }];
+    byline.publisher = { displayValue: imprint };
+    assert.equal(toBook(input)?.publisher, imprint, `${author} / ${imprint}`);
+  }
+  for (const [author, imprint] of [
+    ['Cher', 'Published by Cher'], ['A. E.', 'A. E. Press'], ['山田太郎', '山田太郎 Press'],
+  ]) {
+    byline.contributors = [{ roleType: 'author', name: author }];
+    byline.publisher = { displayValue: imprint };
+    assert.equal(rejection(input), `Possibly self-published (guess): publisher matches the author (${imprint})`);
+  }
+});
+
 test('stacked imprint and corporate suffixes do not hide an author match', () => {
   for (const publisher of ['Seamus Byrne Press Ltd', 'Seamus Byrne Publishing LLC',
     'Seamus Byrne Publishing House', 'Seamus Byrne Ltd', 'Séamus Byrne & Sons, Ltd.']) {
