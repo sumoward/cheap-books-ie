@@ -19,6 +19,7 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
   assert.match(shelf, /id="live-setup"/);
   assert.match(shelf, /id="shelf-title" tabindex="-1"/);
   assert.match(shelf, /id="sample-detail-status"[^>]*role="status"/);
+  assert.match(shelf, /id="dismiss-sample-notice" type="button" aria-label="Dismiss sample book notice" hidden/);
   assert.match(shelf, /<dialog id="sample-detail" aria-labelledby="sample-detail-title"/);
   assert.match(shelf, /This is a fictional sample, not an Amazon\.ie offer\./);
   for (const field of ['author', 'format', 'list-price']) assert.ok(shelf.includes(`id="sample-detail-${field}"`));
@@ -80,7 +81,7 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
 
   await t.test('serves tap target minimums and intact cover word wrapping', async () => {
     const css = await (await fetch(`${origin}/style.css`)).text();
-    for (const selector of ['.sample-title', '#exclusions-summary', '#sample-detail button']) {
+    for (const selector of ['.sample-title', '#exclusions-summary', '#sample-detail button', '#dismiss-sample-notice']) {
       const rule = css.split(`\n${selector} {`)[1]?.split('}')[0];
       assert.ok(Number(/min-height:\s*(\d+)px/.exec(rule)?.[1]) >= 44, selector);
     }

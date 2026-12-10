@@ -11,6 +11,7 @@ const previous = el('previous');
 const next = el('next');
 const sampleDetail = el('sample-detail');
 const sampleDetailNotice = el('sample-detail-status');
+const dismissSampleNotice = el('dismiss-sample-notice');
 const exclusions = el('exclusions');
 const PAGE_SIZE = 24;
 const priceFormat = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', roundingMode: 'floor' });
@@ -34,6 +35,12 @@ function formatPrice(price) {
   return price === 0 ? 'Free' : priceFormat.format(price);
 }
 
+function setSampleDetailNotice(message = '') {
+  sampleDetailNotice.textContent = message;
+  sampleDetailNotice.parentElement.classList.toggle('notice', Boolean(message));
+  dismissSampleNotice.hidden = !message;
+}
+
 function syncSampleDetail() {
   if (!catalog) return;
   const url = new URL(window.location.href);
@@ -43,7 +50,7 @@ function syncSampleDetail() {
     if (id !== null) {
       url.searchParams.delete('book');
       history.replaceState(history.state, '', url);
-      sampleDetailNotice.textContent = "That sample book wasn't found.";
+      setSampleDetailNotice("That sample book wasn't found.");
     }
     const { sampleFocus, ...state } = history.state ?? {};
     const closedId = detailBookId ?? sampleFocus;
@@ -63,7 +70,7 @@ function syncSampleDetail() {
     url.searchParams.set('book', id);
     history.replaceState(history.state, '', url);
   }
-  sampleDetailNotice.textContent = '';
+  setSampleDetailNotice();
   detailBookId = id;
   el('sample-detail-title').textContent = book.title;
   const author = el('sample-detail-author');
@@ -254,7 +261,7 @@ async function load(path = '/api/books', method = 'GET') {
 }
 
 function restoreState() {
-  sampleDetailNotice.textContent = '';
+  setSampleDetailNotice();
   const filters = new URLSearchParams(window.location.search);
   const query = cappedSearch(filters.get('q') ?? '');
   const order = filters.get('sort') === 'desc' ? 'desc' : 'asc';
@@ -293,6 +300,7 @@ function saveState(push = false) {
 }
 
 function changeFilters() {
+  setSampleDetailNotice();
   search.value = cappedSearch(search.value);
   clearSearch.hidden = !search.value;
   const filters = new URLSearchParams(window.location.search);
@@ -303,6 +311,7 @@ function changeFilters() {
 }
 
 function changePage(offset) {
+  setSampleDetailNotice();
   page += offset;
   saveState(true);
   render();
@@ -324,6 +333,10 @@ clearSearch.addEventListener('click', () => {
   search.focus();
 });
 window.addEventListener('popstate', restoreState);
+dismissSampleNotice.addEventListener('click', () => {
+  setSampleDetailNotice();
+  el('shelf-title').focus();
+});
 sampleDetail.addEventListener('cancel', dismissSampleDetail);
 sampleDetail.querySelector('form').addEventListener('submit', dismissSampleDetail);
 sampleDetail.addEventListener('click', event => {
