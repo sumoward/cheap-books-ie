@@ -10,6 +10,7 @@ const clearSearch = el('clear-search');
 const previous = el('previous');
 const next = el('next');
 const sampleDetail = el('sample-detail');
+const sampleDetailNotice = el('sample-detail-status');
 const exclusions = el('exclusions');
 const PAGE_SIZE = 24;
 const priceFormat = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', roundingMode: 'floor' });
@@ -20,6 +21,7 @@ let catalog;
 let timer;
 let announcementTimer;
 let page = 1;
+let detailBookId;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -41,10 +43,28 @@ function syncSampleDetail() {
     if (id !== null) {
       url.searchParams.delete('book');
       history.replaceState(history.state, '', url);
+      sampleDetailNotice.textContent = "That sample book wasn't found.";
     }
+    const { sampleFocus, ...state } = history.state ?? {};
+    const closedId = detailBookId ?? sampleFocus;
     if (sampleDetail.open) sampleDetail.close();
+    if (closedId) {
+      detailBookId = undefined;
+      if (sampleFocus) history.replaceState(state, '', url);
+      requestAnimationFrame(() => {
+        if (sampleDetail.open) return;
+        const title = books.querySelector(`.sample-title[data-book-id="${CSS.escape(closedId)}"]`);
+        (title ?? el('shelf-title')).focus();
+      });
+    }
     return;
   }
+  if (url.searchParams.getAll('book').length > 1) {
+    url.searchParams.set('book', id);
+    history.replaceState(history.state, '', url);
+  }
+  sampleDetailNotice.textContent = '';
+  detailBookId = id;
   el('sample-detail-title').textContent = book.title;
   const author = el('sample-detail-author');
   author.hidden = !book.author;
@@ -62,14 +82,15 @@ function syncSampleDetail() {
 
 function openSampleDetail(id) {
   const url = new URL(window.location.href);
+  history.replaceState({ ...history.state, sampleFocus: id }, '');
   url.searchParams.set('book', id);
-  history.pushState({ sampleDetail: true }, '', url);
+  history.pushState({ sampleDetail: performance.timeOrigin }, '', url);
   syncSampleDetail();
 }
 
 function dismissSampleDetail(event) {
   event.preventDefault();
-  if (history.state?.sampleDetail) {
+  if (history.state?.sampleDetail === performance.timeOrigin) {
     history.back();
   } else {
     const url = new URL(window.location.href);
@@ -85,6 +106,7 @@ function renderBook(book, sample) {
   const title = element('h3', '', sample ? '' : book.title);
   if (sample) {
     const button = element('button', 'sample-title', book.title);
+    button.dataset.bookId = book.id;
     for (const trigger of [button, cover]) {
       trigger.type = 'button';
       trigger.setAttribute('aria-haspopup', 'dialog');
@@ -232,6 +254,7 @@ async function load(path = '/api/books', method = 'GET') {
 }
 
 function restoreState() {
+  sampleDetailNotice.textContent = '';
   const filters = new URLSearchParams(window.location.search);
   const query = cappedSearch(filters.get('q') ?? '');
   const order = filters.get('sort') === 'desc' ? 'desc' : 'asc';

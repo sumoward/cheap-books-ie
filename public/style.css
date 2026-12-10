@@ -83,7 +83,14 @@ summary { cursor: pointer; }
 .info-panel ol { padding-left: 1.35rem; }
 .info-panel li + li { margin-top: 8px; }
 .info-panel code { overflow-wrap: anywhere; }
-.readme { white-space: pre-wrap; overflow-wrap: anywhere; }
+#sample-detail-status:empty { margin: 0; padding: 0; border: 0; }
+.readme { overflow-wrap: anywhere; }
+.readme h1, .readme h2 { font-size: 1.5rem; letter-spacing: normal; }
+.readme pre { padding: 12px; background: var(--paper); overflow-x: auto; }
+.readme-table { overflow-x: auto; }
+.readme table { border-collapse: collapse; }
+.readme th, .readme td { padding: 8px; border: 1px solid var(--line); text-align: left; }
+.readme th:first-child, .readme td:first-child { white-space: nowrap; }
 .footer { border-top: 1px solid var(--line); margin-top: 30px; padding-block: 18px 26px; color: var(--muted); font-size: .8rem; }
 .footer a { display: inline-flex; align-items: center; gap: .25em; min-height: 44px; margin-left: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

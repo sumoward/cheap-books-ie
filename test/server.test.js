@@ -18,6 +18,7 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
   const shelf = await home.text();
   assert.match(shelf, /id="live-setup"/);
   assert.match(shelf, /id="shelf-title" tabindex="-1"/);
+  assert.match(shelf, /id="sample-detail-status"[^>]*role="status"/);
   assert.match(shelf, /<dialog id="sample-detail" aria-labelledby="sample-detail-title"/);
   assert.match(shelf, /This is a fictional sample, not an Amazon\.ie offer\./);
   for (const field of ['author', 'format', 'list-price']) assert.ok(shelf.includes(`id="sample-detail-${field}"`));
@@ -72,8 +73,9 @@ test('serves the bookshelf, recoverable HTML 404s and JSON API 404s', { timeout:
     assert.equal(docs.status, 200);
     assert.match(docs.headers.get('content-type'), /^text\/html/);
     const readme = await docs.text();
-    assert.match(readme, /<pre class="readme"># Cheap Books IE/);
-    assert.match(readme, /AMAZON_CLIENT_SECRET/);
+    assert.match(readme, /<article class="readme"><h1>Cheap Books IE<\/h1>/);
+    assert.match(readme, /<a href="https:\/\/affiliate-program\.amazon\.ie\/">Amazon Associates Ireland<\/a>/);
+    assert.match(readme, /<td><code>AMAZON_CLIENT_SECRET<\/code><\/td>/);
   });
 
   await t.test('serves tap target minimums and intact cover word wrapping', async () => {

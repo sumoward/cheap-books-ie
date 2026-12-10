@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { makeAmazonSearch, readCredentials } from './amazon.js';
 import { createCatalog } from './catalog.js';
+import { renderMarkdown } from './markdown.js';
 
 const credentials = readCredentials(process.env);
 const catalog = createCatalog(credentials ? makeAmazonSearch(credentials) : null);
@@ -68,9 +69,8 @@ const server = createServer({ maxHeaderSize: 64 * 1024 }, async (req, res) => {
   try {
     if (req.method === 'GET' && route === '/readme') {
       const markdown = await readFile(new URL('./README.md', import.meta.url), 'utf8');
-      const text = markdown.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(infoPage('Setup README', `<pre class="readme">${text}</pre>`));
+      return res.end(infoPage('Setup README', `<article class="readme">${renderMarkdown(markdown)}</article>`));
     }
     const body = await readFile(new URL(`./public/${file}`, import.meta.url));
     res.writeHead(entry ? 200 : 404, { 'Content-Type': contentType });

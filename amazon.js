@@ -49,7 +49,8 @@ function compact(value) {
 }
 
 function publisherName(value) {
-  return normalize(value).replace(PUBLISHER_SUFFIXES, '');
+  const name = String(value ?? '').replace(/['’]s(?![\p{L}\p{N}])/giu, '');
+  return normalize(name).replace(/^the /u, '').replace(PUBLISHER_SUFFIXES, '');
 }
 
 const SELF_PUBLISHING_KEYS = SELF_PUBLISHING.map(compact);
@@ -60,12 +61,13 @@ const POSSIBLE_SELF_PUBLISHING = 'Possibly self-published (guess): ';
 
 function matchesAuthor(imprint, authors) {
   const name = publisherName(imprint);
-  if (!name || TRADITIONAL_PUBLISHER_KEYS.has(name.replaceAll(' ', ''))) return false;
+  const key = name.replaceAll(' ', '');
+  if (!key || TRADITIONAL_PUBLISHER_KEYS.has(key)) return false;
   return authors.some(author => {
     const parts = /^([^,]+),([^,]+)$/.exec(author);
     const names = [publisherName(author)];
     if (parts) names.push(publisherName(`${parts[2]} ${parts[1]}`));
-    return names.includes(name);
+    return names.some(candidate => /\p{L}.*\p{L}/u.test(candidate) && key.includes(candidate.replaceAll(' ', '')));
   });
 }
 
@@ -104,6 +106,7 @@ export function toBook(item, checkedAt, { sample = false, onExclude } = {}) {
   const byline = info?.byLineInfo;
   const namedPublisher = byline?.publisher?.displayValue?.trim();
   const manufacturer = byline?.manufacturer?.displayValue?.trim();
+  const brand = byline?.brand?.displayValue;
   const publisher = namedPublisher || manufacturer || '';
   const title = info?.title?.displayValue?.trim() || '';
   const authors = (byline?.contributors ?? [])
@@ -117,7 +120,7 @@ export function toBook(item, checkedAt, { sample = false, onExclude } = {}) {
     return null;
   };
   if (!item.asin || !title) return reject('Book details not provided');
-  const publishingReason = publisherExclusion(publisher, manufacturer, byline?.brand?.displayValue, Boolean(namedPublisher));
+  const publishingReason = publisherExclusion(publisher, manufacturer, brand, Boolean(namedPublisher));
   if (publishingReason) return reject(publishingReason);
 
   const { amount: price, otherCurrency } = lowestPrice(item.offersV2?.listings);
@@ -133,11 +136,10 @@ export function toBook(item, checkedAt, { sample = false, onExclude } = {}) {
       return reject('Amazon Ireland product link not provided');
     }
   }
-  if (matchesAuthor(namedPublisher, authors)) {
-    return reject(`${POSSIBLE_SELF_PUBLISHING}publisher matches the author (${namedPublisher})`);
-  }
-  if (matchesAuthor(manufacturer, authors)) {
-    return reject(`${POSSIBLE_SELF_PUBLISHING}manufacturer matches the author (${manufacturer})`);
+  for (const [field, imprint] of [['publisher', namedPublisher], ['manufacturer', manufacturer], ['brand', brand]]) {
+    if (matchesAuthor(imprint, authors)) {
+      return reject(`${POSSIBLE_SELF_PUBLISHING}${field} matches the author (${imprint})`);
+    }
   }
   const image = item.images?.primary?.medium?.url;
   return {

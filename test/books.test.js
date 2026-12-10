@@ -139,6 +139,24 @@ test('matching an author is a labelled guess even for a mononym, long name or un
   byline.manufacturer = { displayValue: 'Seamus Byrne Media' };
   assert.equal(rejection(input), 'Possibly self-published (guess): manufacturer matches the author (Seamus Byrne Media)');
   byline.manufacturer = { displayValue: 'The Seamus Byrne Collection' };
+  assert.equal(rejection(input), 'Possibly self-published (guess): manufacturer matches the author (The Seamus Byrne Collection)');
+  byline.manufacturer = { displayValue: 'The Byrne Collection' };
+  assert.equal(toBook(input)?.publisher, 'Starlight Imprint');
+});
+
+test('finds an embedded full author name in publisher or brand metadata', () => {
+  const input = item();
+  const byline = input.itemInfo.byLineInfo;
+  byline.contributors = [{ roleType: 'author', name: 'Seamus Byrne' }];
+  for (const publisher of ['Published by Seamus Byrne', "Seamus Byrne's Press", 'Seamus Byrne Press UK',
+    'Seamus Byrne Studios', 'Seamus Byrne Productions', 'Seamus Byrne Enterprises', 'SeamusByrnePress']) {
+    byline.publisher = { displayValue: publisher };
+    assert.equal(rejection(input), `Possibly self-published (guess): publisher matches the author (${publisher})`);
+  }
+  byline.publisher = { displayValue: 'Starlight Imprint' };
+  byline.brand = { displayValue: 'Seamus Byrne' };
+  assert.equal(rejection(input), 'Possibly self-published (guess): brand matches the author (Seamus Byrne)');
+  byline.contributors = [{ roleType: 'author', name: 'S.' }];
   assert.equal(toBook(input)?.publisher, 'Starlight Imprint');
 });
 
@@ -166,7 +184,7 @@ test('traditional publisher exceptions cover suffixed imprints and known aliases
     ['Financial Times', 'Financial Times Publishing'], ['Financial Times', 'FT Publishing'],
     ['DK', 'DK Books'], ['Michelin', 'Michelin Editions'], ['Time Out', 'Time Out Books'],
     ['FT', 'FT'], ['HBR', 'HBR'], ['DK', 'Dorling Kindersley Limited'], ['OUP', 'Oxford University Press Ltd'],
-    ['Financial Times Publishing House', 'Financial Times'],
+    ['Financial Times Publishing House', 'Financial Times'], ['The British Museum', 'The British Museum Press'],
   ]) {
     const input = item();
     input.itemInfo.byLineInfo.contributors = [{ roleType: 'author', name: author }];
