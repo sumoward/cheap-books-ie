@@ -33,3 +33,12 @@ The app uses the [Amazon Creators API](https://affiliate-program.amazon.com/crea
 [SearchItems](https://affiliate-program.amazon.com/creatorsapi/docs/en-us/api-reference/operations/search-items) requires a search term and caps each search at ten pages of ten results. The app searches eight topics and deduplicates results by ASIN; Amazon does not offer an exhaustive catalogue listing through this operation. The filter excludes known self-publishing markers and books with no identifiable publisher. When the full author name appears in the publisher, manufacturer or brand, the app excludes the book unless the matching imprint is on a list of known traditional publishers. **Show excluded** labels these matches as guesses: an unlisted traditional publisher can be left out, and an unmarked self-published book can still appear. The filter uses the current EUR offer price, including free offers, without rounding it up to €1. Prices exclude delivery. The site links to the detail page supplied by Amazon with the affiliate tag intact.
 
 On first access the server fetches a live snapshot and shares it across readers. Manual refreshes are limited to one per hour, with requests spaced at least 1.1 seconds apart. After an upstream error it waits at least five minutes before trying again. Results are held in process memory for less than 24 hours; cover images are loaded from Amazon rather than downloaded into the cache.
+
+## Documentation and wiki
+
+- Wiki (seed pages in [`wiki/`](wiki/), to be published to the GitHub wiki): [Home](https://github.com/sumoward/cheap-books-ie/wiki), [Architecture](https://github.com/sumoward/cheap-books-ie/wiki/Architecture), [Setup and Build](https://github.com/sumoward/cheap-books-ie/wiki/Setup-and-Build), [Usage and FAQ](https://github.com/sumoward/cheap-books-ie/wiki/Usage-and-FAQ), [AI Lessons Learned](https://github.com/sumoward/cheap-books-ie/wiki/AI-Lessons-Learned)
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Security: [SECURITY.md](SECURITY.md) · Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
